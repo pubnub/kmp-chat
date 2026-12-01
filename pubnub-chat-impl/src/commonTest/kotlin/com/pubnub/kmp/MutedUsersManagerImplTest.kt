@@ -1,6 +1,7 @@
 package com.pubnub.kmp
 
 import com.pubnub.api.PubNub
+import com.pubnub.api.v2.callbacks.StatusListener
 import com.pubnub.chat.internal.mutelist.MutedUsersManagerImpl
 import com.pubnub.kmp.utils.FakeMetadataRepository
 import com.pubnub.test.await
@@ -22,7 +23,7 @@ class MutedUsersManagerImplTest {
 
     private fun createManager(syncEnabled: Boolean): MutedUsersManagerImpl {
         if (syncEnabled) {
-            every { pubNub.addListener(any()) } returns Unit
+            every { pubNub.addListener(any<StatusListener>()) } returns Unit
         }
         return MutedUsersManagerImpl(pubNub, userId, syncEnabled, repository)
     }

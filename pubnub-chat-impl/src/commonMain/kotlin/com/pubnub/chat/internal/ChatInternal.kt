@@ -22,7 +22,7 @@ interface ChatInternal : Chat {
     val deleteMessageActionName: String
     val reactionsActionName: String
     val timerManager: TimerManager
-    internal val metadataRepository: MetadataRepository
+    val metadataRepository: MetadataRepository
 
     fun createUser(user: User): PNFuture<User>
 

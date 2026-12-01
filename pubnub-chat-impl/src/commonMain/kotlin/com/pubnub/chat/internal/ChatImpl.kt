@@ -540,7 +540,7 @@ class ChatImpl(
                 channelStatus
             )
         }.thenAsync { channel: Channel ->
-            val hostMembershipFuture = metadataRepository.setMembershipsWithoutStatusAndType(
+            val hostMembershipFuture = metadataRepository.setMemberships(
                 chat = this,
                 user = user,
                 memberships = listOf(MembershipInput(channel.id, membershipCustom)),
@@ -580,7 +580,7 @@ class ChatImpl(
                 channelStatus
             )
         }.thenAsync { channel: Channel ->
-            val hostMembershipFuture = metadataRepository.setMembershipsWithoutStatusAndType(
+            val hostMembershipFuture = metadataRepository.setMemberships(
                 chat = this,
                 user = user,
                 memberships = listOf(MembershipInput(channel.id, membershipCustom)),
@@ -883,7 +883,7 @@ class ChatImpl(
                         }.toList()
                         val filterExpression = relevantChannelIds.joinToString(" || ") { "channel.id == '$it'" }
 
-                        metadataRepository.setMembershipsWithoutStatusAndType(
+                        metadataRepository.setMemberships(
                             chat = this,
                             user = currentUser,
                             memberships = channelMembershipInputs,
@@ -1306,10 +1306,14 @@ class ChatImpl(
                 customMetadataToSet[PINNED_MESSAGE_TIMETOKEN] = message.timetoken.toString()
                 customMetadataToSet[PINNED_MESSAGE_CHANNEL_ID] = message.channelId
             }
-            return chat.metadataRepository.setChannelCustom(
+            return chat.metadataRepository.setChannel(
                 chat = chat,
-                channelId = channel.id,
-                custom = createCustomObject(customMetadataToSet)
+                id = channel.id,
+                name = null,
+                description = null,
+                custom = createCustomObject(customMetadataToSet),
+                type = null,
+                status = null,
             )
         }
 

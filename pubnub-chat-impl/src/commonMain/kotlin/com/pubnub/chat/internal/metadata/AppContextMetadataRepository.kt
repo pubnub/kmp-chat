@@ -240,20 +240,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         }
     }
 
-    override fun setChannelCustom(chat: ChatInternal, channelId: String, custom: CustomObject): PNFuture<Channel> {
-        return pubNub.setChannelMetadata(
-            channel = channelId,
-            includeCustom = true,
-            custom = custom
-        ).then { pnChannelMetadataResult ->
-            ChannelImpl.fromDTO(chat, pnChannelMetadataResult.data)
-        }
-    }
-
-    override fun setThreadChannelDescription(threadChannelId: String, description: String?): PNFuture<Unit> {
-        return pubNub.setChannelMetadata(threadChannelId, description = description).then { }
-    }
-
     override fun getThreadChannel(
         chat: ChatInternal,
         parentMessage: Message,
@@ -297,52 +283,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         }
     }
 
-    override fun setMembershipsWithoutStatusAndType(
-        chat: ChatInternal,
-        user: User,
-        memberships: Collection<MembershipInput>,
-        filter: String,
-    ): PNFuture<MembershipsResponse> {
-        return pubNub.setMemberships(
-            channels = memberships.map { it.toPartial() },
-            userId = user.id,
-            filter = filter,
-            include = MembershipInclude(
-                includeCustom = true,
-                includeStatus = false,
-                includeType = false,
-                includeTotalCount = true,
-                includeChannel = true,
-                includeChannelCustom = true,
-                includeChannelType = true,
-                includeChannelStatus = false
-            ),
-        ).then { it.toMembershipsResponse(chat, user) }
-    }
-
-    override fun setMembershipsWithoutType(
-        chat: ChatInternal,
-        user: User,
-        memberships: Collection<MembershipInput>,
-        filter: String,
-    ): PNFuture<MembershipsResponse> {
-        return pubNub.setMemberships(
-            channels = memberships.map { it.toPartial() },
-            userId = user.id,
-            filter = filter,
-            include = MembershipInclude(
-                includeCustom = true,
-                includeStatus = true,
-                includeType = false,
-                includeTotalCount = true,
-                includeChannel = true,
-                includeChannelCustom = true,
-                includeChannelType = true,
-                includeChannelStatus = false
-            )
-        ).then { it.toMembershipsResponse(chat, user) }
-    }
-
     override fun setMemberships(
         chat: ChatInternal,
         user: User,
@@ -378,9 +318,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
             channels = listOf(channelId)
         ).then { Unit }
     }
-
-    override fun removeCurrentUserMembership(channelId: String): PNFuture<Unit> =
-        pubNub.removeMemberships(channels = listOf(channelId), include = MembershipInclude()).then { Unit }
 
     // channel members
     override fun getMembers(

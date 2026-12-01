@@ -26,8 +26,7 @@ import com.pubnub.kmp.PNFuture
  * Every implementation turns the responses of its own storage into Chat-level types. "Not found" is
  * returned as `null`, not as a storage specific error.
  */
-@Suppress("TooManyFunctions")
-internal interface MetadataRepository {
+interface MetadataRepository {
     // users
     fun getUser(chat: ChatInternal, userId: String): PNFuture<User?>
 
@@ -92,12 +91,6 @@ internal interface MetadataRepository {
         status: String?,
     ): PNFuture<Channel>
 
-    /** Replaces only the custom data of the channel. Used for pinning and unpinning messages. */
-    fun setChannelCustom(chat: ChatInternal, channelId: String, custom: CustomObject): PNFuture<Channel>
-
-    /** Stores the description of the thread channel. */
-    fun setThreadChannelDescription(threadChannelId: String, description: String?): PNFuture<Unit>
-
     /** Fails when the thread channel doesn't exist. */
     fun getThreadChannel(chat: ChatInternal, parentMessage: Message, threadChannelId: String): PNFuture<ThreadChannel>
 
@@ -113,23 +106,7 @@ internal interface MetadataRepository {
         sort: Collection<PNSortKey<PNMembershipKey>>,
     ): PNFuture<MembershipsResponse>
 
-    /** Sets memberships of [user], the result has no `status` and `type`. */
-    fun setMembershipsWithoutStatusAndType(
-        chat: ChatInternal,
-        user: User,
-        memberships: Collection<MembershipInput>,
-        filter: String,
-    ): PNFuture<MembershipsResponse>
-
-    /** Sets memberships of [user], the result has `status` but no `type`. */
-    fun setMembershipsWithoutType(
-        chat: ChatInternal,
-        user: User,
-        memberships: Collection<MembershipInput>,
-        filter: String,
-    ): PNFuture<MembershipsResponse>
-
-    /** Sets memberships of [user], the result has all fields. */
+    /** Sets memberships of [user] and returns the memberships matching [filter]. */
     fun setMemberships(
         chat: ChatInternal,
         user: User,
@@ -140,9 +117,6 @@ internal interface MetadataRepository {
     fun membershipExists(userId: String, channelId: String): PNFuture<Boolean>
 
     fun removeMembership(userId: String, channelId: String): PNFuture<Unit>
-
-    /** Removes the membership of the user the Chat was created for. */
-    fun removeCurrentUserMembership(channelId: String): PNFuture<Unit>
 
     // channel members
     fun getMembers(

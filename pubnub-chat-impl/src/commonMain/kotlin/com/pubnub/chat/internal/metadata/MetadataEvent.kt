@@ -8,7 +8,7 @@ import com.pubnub.chat.User
  * Storage-independent metadata event. Updated events carry the full entity, already merged with
  * the latest known state, so the receiver never has to deal with patches.
  */
-internal sealed interface MetadataEvent {
+sealed interface MetadataEvent {
     data class UserUpdated(val user: User) : MetadataEvent
 
     data class UserDeleted(val userId: String) : MetadataEvent

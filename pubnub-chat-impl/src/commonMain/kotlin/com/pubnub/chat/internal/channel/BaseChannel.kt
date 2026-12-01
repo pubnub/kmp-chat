@@ -419,7 +419,7 @@ abstract class BaseChannel<C : Channel, M : Message>(
             if (channelMembers.members.isNotEmpty()) {
                 return@thenAsync channelMembers.members.first().asFuture()
             } else {
-                chat.metadataRepository.setMembershipsWithoutType(
+                chat.metadataRepository.setMemberships(
                     chat = chat,
                     user = user,
                     memberships = listOf(MembershipInput(channelId = this.id, status = MEMBERSHIP_PENDING_STATUS)),
@@ -624,7 +624,7 @@ abstract class BaseChannel<C : Channel, M : Message>(
     }
 
     // there is a discrepancy between KMP and JS. There is no unsubscribe here. This is agreed and will be changed in JS Chat
-    override fun leave(): PNFuture<Unit> = chat.metadataRepository.removeCurrentUserMembership(id)
+    override fun leave(): PNFuture<Unit> = chat.metadataRepository.removeMembership(chat.currentUser.id, id)
 
     override fun getPinnedMessage(): PNFuture<Message?> {
         val pinnedMessageTimetoken = this.custom?.get(PINNED_MESSAGE_TIMETOKEN).tryLong() ?: return null.asFuture()

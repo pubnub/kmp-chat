@@ -115,12 +115,6 @@ internal class FakeMetadataRepository : MetadataRepository {
         status: String?,
     ): PNFuture<Channel> = notUsed()
 
-    override fun setChannelCustom(chat: ChatInternal, channelId: String, custom: CustomObject): PNFuture<Channel> =
-        notUsed()
-
-    override fun setThreadChannelDescription(threadChannelId: String, description: String?): PNFuture<Unit> =
-        notUsed()
-
     override fun getThreadChannel(
         chat: ChatInternal,
         parentMessage: Message,
@@ -138,20 +132,6 @@ internal class FakeMetadataRepository : MetadataRepository {
         sort: Collection<PNSortKey<PNMembershipKey>>,
     ): PNFuture<MembershipsResponse> = notUsed()
 
-    override fun setMembershipsWithoutStatusAndType(
-        chat: ChatInternal,
-        user: User,
-        memberships: Collection<MembershipInput>,
-        filter: String,
-    ): PNFuture<MembershipsResponse> = notUsed()
-
-    override fun setMembershipsWithoutType(
-        chat: ChatInternal,
-        user: User,
-        memberships: Collection<MembershipInput>,
-        filter: String,
-    ): PNFuture<MembershipsResponse> = notUsed()
-
     override fun setMemberships(
         chat: ChatInternal,
         user: User,
@@ -162,8 +142,6 @@ internal class FakeMetadataRepository : MetadataRepository {
     override fun membershipExists(userId: String, channelId: String): PNFuture<Boolean> = notUsed()
 
     override fun removeMembership(userId: String, channelId: String): PNFuture<Unit> = notUsed()
-
-    override fun removeCurrentUserMembership(channelId: String): PNFuture<Unit> = notUsed()
 
     override fun getMembers(
         chat: ChatInternal,

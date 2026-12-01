@@ -159,7 +159,15 @@ data class ThreadChannelImpl(
         return (
             if (!threadCreated) {
                 awaitAll(
-                    chat.metadataRepository.setThreadChannelDescription(id, description),
+                    chat.metadataRepository.setChannel(
+                        chat = chat,
+                        id = id,
+                        name = null,
+                        description = description,
+                        custom = null,
+                        type = null,
+                        status = null,
+                    ),
                     chat.pubNub.addMessageAction(
                         parentMessage.channelId,
                         PNMessageAction(
