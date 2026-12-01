@@ -136,7 +136,7 @@ internal class FakeMetadataRepository : MetadataRepository {
         chat: ChatInternal,
         user: User,
         memberships: Collection<MembershipInput>,
-        filter: String,
+        filter: String?,
     ): PNFuture<MembershipsResponse> = notUsed()
 
     override fun membershipExists(userId: String, channelId: String): PNFuture<Boolean> = notUsed()

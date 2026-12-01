@@ -22,12 +22,8 @@ import com.pubnub.kmp.PNFuture
 
 /**
  * The single boundary between Chat code and the storage of users, channels and memberships metadata.
- *
- * Every implementation turns the responses of its own storage into Chat-level types. "Not found" is
- * returned as `null`, not as a storage specific error.
  */
 interface MetadataRepository {
-    // users
     fun getUser(chat: ChatInternal, userId: String): PNFuture<User?>
 
     fun getUsers(
@@ -50,27 +46,16 @@ interface MetadataRepository {
         status: String?,
     ): PNFuture<User>
 
-    /**
-     * Updates [user] with [values], only if the stored user still has the same version as [user]
-     * (the call fails with HTTP 412 otherwise).
-     */
     fun updateUser(chat: ChatInternal, user: User, values: User.UpdatableValues): PNFuture<User>
 
     fun removeUser(userId: String): PNFuture<Unit>
 
-    // mute list of a user
     fun getMutedUsers(mutedUsersStorageId: String): PNFuture<Set<String>>
 
     fun setMutedUsers(mutedUsersStorageId: String, ownerUserId: String, mutedUsers: Set<String>): PNFuture<Unit>
 
-    /**
-     * Calls [callback] with the full mute list every time it changes (an empty set when it is removed).
-     * It doesn't subscribe to anything, so the events arrive only while the caller keeps
-     * [mutedUsersStorageId] subscribed.
-     */
     fun streamMutedUsers(mutedUsersStorageId: String, callback: (Set<String>) -> Unit): AutoCloseable
 
-    // channels
     fun getChannel(chat: ChatInternal, channelId: String): PNFuture<Channel?>
 
     fun getChannels(
@@ -91,12 +76,10 @@ interface MetadataRepository {
         status: String?,
     ): PNFuture<Channel>
 
-    /** Fails when the thread channel doesn't exist. */
     fun getThreadChannel(chat: ChatInternal, parentMessage: Message, threadChannelId: String): PNFuture<ThreadChannel>
 
     fun removeChannel(channelId: String): PNFuture<Unit>
 
-    // memberships
     fun getMemberships(
         chat: ChatInternal,
         user: User,
@@ -106,19 +89,17 @@ interface MetadataRepository {
         sort: Collection<PNSortKey<PNMembershipKey>>,
     ): PNFuture<MembershipsResponse>
 
-    /** Sets memberships of [user] and returns the memberships matching [filter]. */
     fun setMemberships(
         chat: ChatInternal,
         user: User,
         memberships: Collection<MembershipInput>,
-        filter: String,
+        filter: String?,
     ): PNFuture<MembershipsResponse>
 
     fun membershipExists(userId: String, channelId: String): PNFuture<Boolean>
 
     fun removeMembership(userId: String, channelId: String): PNFuture<Unit>
 
-    // channel members
     fun getMembers(
         chat: ChatInternal,
         channel: Channel,
@@ -135,7 +116,6 @@ interface MetadataRepository {
         filter: String,
     ): PNFuture<List<Membership>>
 
-    // restrictions (moderation memberships)
     fun getUserRestrictions(
         userId: String,
         filter: String,
@@ -156,7 +136,6 @@ interface MetadataRepository {
 
     fun removeRestriction(moderationChannelId: String, userId: String): PNFuture<Unit>
 
-    // events (subscribed per entity; the implementation merges patches into the latest state it was given)
     fun streamUserUpdates(chat: ChatInternal, users: Collection<User>, callback: (MetadataEvent) -> Unit): AutoCloseable
 
     fun streamChannelUpdates(

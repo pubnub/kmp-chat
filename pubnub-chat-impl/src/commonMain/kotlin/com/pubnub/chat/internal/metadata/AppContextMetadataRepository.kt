@@ -283,7 +283,7 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         chat: ChatInternal,
         user: User,
         memberships: Collection<MembershipInput>,
-        filter: String,
+        filter: String?,
     ): PNFuture<MembershipsResponse> {
         return pubNub.setMemberships(
             channels = memberships.map { it.toPartial() },

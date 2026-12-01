@@ -10,9 +10,14 @@ import com.pubnub.chat.User
  */
 sealed interface MetadataEvent {
     data class UserUpdated(val user: User) : MetadataEvent
+
     data class UserDeleted(val userId: String) : MetadataEvent
+
     data class ChannelUpdated(val channel: Channel) : MetadataEvent
+
     data class ChannelDeleted(val channelId: String) : MetadataEvent
+
     data class MembershipUpdated(val membership: Membership) : MetadataEvent
+
     data class MembershipDeleted(val channelId: String, val userId: String) : MetadataEvent
 }
