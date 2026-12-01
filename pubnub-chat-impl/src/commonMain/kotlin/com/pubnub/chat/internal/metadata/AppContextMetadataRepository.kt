@@ -53,7 +53,6 @@ import com.pubnub.kmp.then
  * [MetadataRepository] that keeps the metadata in AppContext of the PubNub Core SDK.
  */
 internal class AppContextMetadataRepository(private val pubNub: PubNub) : MetadataRepository {
-    // users
     override fun getUser(chat: ChatInternal, userId: String): PNFuture<User?> {
         return pubNub.getUUIDMetadata(uuid = userId, includeCustom = true)
             .then { pnUUIDMetadataResult: PNUUIDMetadataResult ->
@@ -134,7 +133,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
     override fun removeUser(userId: String): PNFuture<Unit> =
         pubNub.removeUUIDMetadata(uuid = userId).then { }
 
-    // mute list of a user
     override fun getMutedUsers(mutedUsersStorageId: String): PNFuture<Set<String>> {
         return pubNub.getUUIDMetadata(
             mutedUsersStorageId,
@@ -183,7 +181,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         return AutoCloseable { pubNub.removeListener(listener) }
     }
 
-    // channels
     override fun getChannel(chat: ChatInternal, channelId: String): PNFuture<Channel?> {
         return pubNub.getChannelMetadata(channel = channelId, includeCustom = true)
             .then { pnChannelMetadataResult ->
@@ -253,7 +250,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
     override fun removeChannel(channelId: String): PNFuture<Unit> =
         pubNub.removeChannelMetadata(channel = channelId).then { }
 
-    // memberships
     override fun getMemberships(
         chat: ChatInternal,
         user: User,
@@ -319,7 +315,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         ).then { Unit }
     }
 
-    // channel members
     override fun getMembers(
         chat: ChatInternal,
         channel: Channel,
@@ -382,7 +377,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         }
     }
 
-    // restrictions
     override fun getUserRestrictions(
         userId: String,
         filter: String,
@@ -464,7 +458,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         return pubNub.removeChannelMembers(channel = moderationChannelId, uuids = listOf(userId)).then { }
     }
 
-    // events
     override fun streamUserUpdates(
         chat: ChatInternal,
         users: Collection<User>,
