@@ -41,6 +41,7 @@ import com.pubnub.chat.internal.channel.ThreadChannelImpl
 import com.pubnub.chat.internal.error.PubNubErrorMessage.FAILED_TO_CREATE_UPDATE_CHANNEL_DATA
 import com.pubnub.chat.internal.error.PubNubErrorMessage.FAILED_TO_CREATE_UPDATE_USER_DATA
 import com.pubnub.chat.internal.restrictions.RestrictionImpl
+import com.pubnub.chat.internal.util.appContextEqualsFilter
 import com.pubnub.chat.internal.util.nullOn404
 import com.pubnub.chat.membership.MembersResponse
 import com.pubnub.chat.membership.MembershipsResponse
@@ -267,7 +268,7 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         parentMessage: Message,
         threadChannelId: String,
     ): PNFuture<ThreadChannel> {
-        return pubNub.getChannelMetadata(threadChannelId).then {
+        return pubNub.getChannelMetadata(channel = threadChannelId, includeCustom = true).then {
             ThreadChannelImpl.fromDTO(chat, parentMessage, it.data)
         }
     }
@@ -331,7 +332,7 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
     }
 
     override fun membershipExists(userId: String, channelId: String): PNFuture<Boolean> {
-        return pubNub.getMemberships(userId = userId, filter = "channel.id == '$channelId'").then {
+        return pubNub.getMemberships(userId = userId, filter = appContextEqualsFilter("channel.id", channelId)).then {
             it.data.isNotEmpty()
         }
     }
@@ -413,7 +414,7 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         sort: Collection<PNSortKey<PNMembershipKey>>,
     ): PNFuture<GetRestrictionsResponse> {
         val filter = if (channelId != null) {
-            "channel.id == '${moderationChannelId(channelId)}'"
+            appContextEqualsFilter("channel.id", moderationChannelId(channelId))
         } else {
             "channel.id LIKE '$INTERNAL_MODERATION_PREFIX*'"
         }
@@ -457,7 +458,7 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
             channel = moderationChannelId(channelId),
             limit = limit,
             page = page,
-            filter = userId?.let { "uuid.id == '$userId'" },
+            filter = userId?.let { appContextEqualsFilter("uuid.id", userId) },
             sort = sort,
             include = MemberInclude(
                 includeCustom = true,

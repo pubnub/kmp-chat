@@ -75,6 +75,7 @@ import com.pubnub.chat.internal.serialization.PNDataEncoder
 import com.pubnub.chat.internal.timer.PlatformTimer
 import com.pubnub.chat.internal.timer.TimerManager
 import com.pubnub.chat.internal.timer.createTimerManager
+import com.pubnub.chat.internal.util.appContextEqualsFilter
 import com.pubnub.chat.internal.util.channelsUrlDecoded
 import com.pubnub.chat.internal.util.escapeAppContextFilterValue
 import com.pubnub.chat.internal.util.logErrorAndReturnException
@@ -544,7 +545,7 @@ class ChatImpl(
                 chat = this,
                 user = user,
                 memberships = listOf(MembershipInput(channel.id, membershipCustom)),
-                filter = "channel.id == '${channel.id}'",
+                filter = appContextEqualsFilter("channel.id", channel.id),
             )
             awaitAll(
                 hostMembershipFuture,
@@ -584,7 +585,7 @@ class ChatImpl(
                 chat = this,
                 user = user,
                 memberships = listOf(MembershipInput(channel.id, membershipCustom)),
-                filter = "channel.id == '${channel.id}'",
+                filter = appContextEqualsFilter("channel.id", channel.id),
             )
             awaitAll(
                 hostMembershipFuture,
@@ -865,7 +866,7 @@ class ChatImpl(
                                 custom = createCustomObject(customMap)
                             )
                         }.toList()
-                        val filterExpression = relevantChannelIds.joinToString(" || ") { "channel.id == '$it'" }
+                        val filterExpression = relevantChannelIds.joinToString(" || ") { appContextEqualsFilter("channel.id", it) }
 
                         metadataRepository.setMemberships(
                             chat = this,

@@ -227,6 +227,25 @@ class AppContextMetadataRepositoryTest {
     }
 
     @Test
+    fun getUserRestrictions_forOneChannel_escapesQuotesInChannelId() = runTest {
+        val filterSlot = stubGetMemberships()
+
+        repository.getUserRestrictions(userId = "user1", channelId = "o'brien", limit = null, page = null, sort = listOf())
+            .await()
+
+        assertEquals("channel.id == 'PUBNUB_INTERNAL_MODERATION_o\\'brien'", filterSlot.get())
+    }
+
+    @Test
+    fun membershipExists_escapesQuotesInChannelId() = runTest {
+        val filterSlot = stubGetMemberships()
+
+        repository.membershipExists(userId = "user1", channelId = "o'brien").await()
+
+        assertEquals("channel.id == 'o\\'brien'", filterSlot.get())
+    }
+
+    @Test
     fun getUserRestrictions_forAllChannels_filtersByTheModerationPrefix() = runTest {
         val filterSlot = stubGetMemberships()
 

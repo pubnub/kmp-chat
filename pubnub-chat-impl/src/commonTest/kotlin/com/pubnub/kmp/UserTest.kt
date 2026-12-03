@@ -35,6 +35,7 @@ import dev.mokkery.verify
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -309,6 +310,27 @@ class UserTest {
                         it.includeChannelType && it.includeChannelStatus
                 }
             )
+        }
+    }
+
+    @Test
+    fun getChannelRestrictions_returnsEmptyRestrictionWhenNoneExists() {
+        val channel = ChannelImpl(chat = chat, id = channelId)
+        val getMemberships: GetMemberships = mock(MockMode.strict)
+        every { chat.pubNub } returns pubNub
+        every { chat.metadataRepository } returns AppContextMetadataRepository(pubNub)
+        every { pubNub.getMemberships(any(), any(), any(), any(), any(), include = any()) } returns getMemberships
+        every { getMemberships.async(any()) } calls { (callback: Consumer<Result<PNChannelMembershipArrayResult>>) ->
+            callback.accept(Result.success(PNChannelMembershipArrayResult(200, listOf(), 0, null, null)))
+        }
+
+        objectUnderTest.getChannelRestrictions(channel).async { result ->
+            assertTrue(result.isSuccess)
+            val restriction = result.getOrNull()!!
+            assertEquals(id, restriction.userId)
+            assertEquals(channelId, restriction.channelId)
+            assertFalse(restriction.ban)
+            assertFalse(restriction.mute)
         }
     }
 

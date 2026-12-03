@@ -19,6 +19,7 @@ import com.pubnub.chat.internal.error.PubNubErrorMessage.FAILED_TO_CREATE_UPDATE
 import com.pubnub.chat.internal.error.PubNubErrorMessage.MODERATION_CAN_BE_SET_ONLY_BY_CLIENT_HAVING_SECRET_KEY
 import com.pubnub.chat.internal.error.PubNubErrorMessage.USER_NOT_EXIST
 import com.pubnub.chat.internal.metadata.MetadataEvent
+import com.pubnub.chat.internal.util.appContextEqualsFilter
 import com.pubnub.chat.internal.util.logErrorAndReturnException
 import com.pubnub.chat.internal.util.pnError
 import com.pubnub.chat.listenForEvents
@@ -118,13 +119,13 @@ data class UserImpl(
     }
 
     override fun isMemberOf(channelId: String): PNFuture<Boolean> {
-        return getMemberships(filter = "channel.id == '$channelId'", limit = 1).then { membershipsResponse ->
+        return getMemberships(filter = appContextEqualsFilter("channel.id", channelId), limit = 1).then { membershipsResponse ->
             membershipsResponse.memberships.isNotEmpty()
         }
     }
 
     override fun getMembership(channelId: String): PNFuture<Membership?> {
-        return getMemberships(filter = "channel.id == '$channelId'", limit = 1).then { membershipsResponse ->
+        return getMemberships(filter = appContextEqualsFilter("channel.id", channelId), limit = 1).then { membershipsResponse ->
             membershipsResponse.memberships.firstOrNull()
         }
     }
@@ -146,7 +147,7 @@ data class UserImpl(
 
     override fun getChannelRestrictions(channel: Channel): PNFuture<Restriction> {
         return getRestrictions(channel).then { response ->
-            response.restrictions.first()
+            response.restrictions.firstOrNull() ?: Restriction(userId = id, channelId = channel.id)
         }
     }
 
@@ -344,5 +345,5 @@ data class UserImpl(
     }
 }
 
-internal val User.uuidFilterString get() = "uuid.id == '${this.id}'"
+internal val User.uuidFilterString get() = appContextEqualsFilter("uuid.id", this.id)
 internal val User.isInternalModerator get() = this.id == INTERNAL_MODERATOR_DATA_ID && this.type == INTERNAL_MODERATOR_DATA_TYPE

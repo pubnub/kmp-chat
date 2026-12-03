@@ -14,6 +14,7 @@ import com.pubnub.chat.internal.error.PubNubErrorMessage.NO_SUCH_MEMBERSHIP_EXIS
 import com.pubnub.chat.internal.error.PubNubErrorMessage.RECEIPT_EVENT_WAS_NOT_SENT_TO_CHANNEL
 import com.pubnub.chat.internal.metadata.MembershipInput
 import com.pubnub.chat.internal.metadata.MetadataEvent
+import com.pubnub.chat.internal.util.appContextEqualsFilter
 import com.pubnub.chat.internal.util.pnError
 import com.pubnub.chat.internal.utils.AccessManager
 import com.pubnub.chat.types.EventContent
@@ -190,7 +191,7 @@ data class MembershipImpl(
     private fun exists(): PNFuture<Boolean> =
         chat.metadataRepository.membershipExists(userId = user.id, channelId = channel.id)
 
-    private fun filterThisChannel() = "channel.id == '${this.channel.id}'"
+    private fun filterThisChannel() = appContextEqualsFilter("channel.id", this.channel.id)
 
     companion object {
         private val log = Logger.withTag("MembershipImpl")
