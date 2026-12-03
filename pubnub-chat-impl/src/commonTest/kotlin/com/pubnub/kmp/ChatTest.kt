@@ -2023,7 +2023,7 @@ class ChatTest : BaseTest() {
         val message = createMessage(messageChannelId, userId)
 
         // Mock getChannelMetadata to return thread channel metadata
-        every { pubnub.getChannelMetadata(channel = threadId) } returns getChannelMetadataEndpoint
+        every { pubnub.getChannelMetadata(channel = threadId, includeCustom = true) } returns getChannelMetadataEndpoint
         every { getChannelMetadataEndpoint.async(any()) } calls { (callback: Consumer<Result<PNChannelMetadataResult>>) ->
             callback.accept(
                 Result.success(
@@ -2055,7 +2055,7 @@ class ChatTest : BaseTest() {
         val message = createMessage(messageChannelId, userId)
 
         // Mock getChannelMetadata to return 404 (thread channel doesn't exist)
-        every { pubnub.getChannelMetadata(channel = threadId) } returns getChannelMetadataEndpoint
+        every { pubnub.getChannelMetadata(channel = threadId, includeCustom = true) } returns getChannelMetadataEndpoint
         every { getChannelMetadataEndpoint.async(any()) } calls { (callback: Consumer<Result<PNChannelMetadataResult>>) ->
             callback.accept(Result.failure(pnException404))
         }

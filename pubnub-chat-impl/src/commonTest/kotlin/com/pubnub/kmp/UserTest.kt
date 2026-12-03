@@ -21,6 +21,7 @@ import com.pubnub.chat.internal.ChatInternal
 import com.pubnub.chat.internal.INTERNAL_MODERATION_PREFIX
 import com.pubnub.chat.internal.UserImpl
 import com.pubnub.chat.internal.channel.ChannelImpl
+import com.pubnub.chat.internal.metadata.AppContextMetadataRepository
 import com.pubnub.kmp.utils.FakeChat
 import com.pubnub.test.randomString
 import dev.mokkery.MockMode
@@ -34,6 +35,7 @@ import dev.mokkery.verify
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -61,6 +63,7 @@ class UserTest {
         every { chatConfig.typingTimeout } returns 2000.milliseconds
         every { chat.config } returns chatConfig
         every { chat.pubNub } returns pubNub
+        every { chat.metadataRepository } returns AppContextMetadataRepository(pubNub)
         every { pubNub.configuration } returns pubnubConfig
         every { pubnubConfig.secretKey } returns ""
         objectUnderTest = createUser(chat)
@@ -153,6 +156,7 @@ class UserTest {
         val sort = listOf(PNSortKey.PNAsc(PNMembershipKey.CHANNEL_ID))
         val getMembershipsEndpoint: GetMemberships = mock(MockMode.strict)
         every { chat.pubNub } returns pubNub
+        every { chat.metadataRepository } returns AppContextMetadataRepository(pubNub)
         every {
             pubNub.getMemberships(
                 userId = any(),
@@ -185,6 +189,7 @@ class UserTest {
         val sort = listOf(PNSortKey.PNAsc(PNMembershipKey.CHANNEL_ID))
         val getMembershipsEndpoint: GetMemberships = mock(MockMode.strict)
         every { chat.pubNub } returns pubNub
+        every { chat.metadataRepository } returns AppContextMetadataRepository(pubNub)
         every {
             pubNub.getMemberships(
                 userId = any(),
@@ -232,6 +237,7 @@ class UserTest {
         val sort = listOf(PNSortKey.PNAsc(PNMembershipKey.CHANNEL_ID))
         val getMemberships: GetMemberships = mock(MockMode.strict)
         every { chat.pubNub } returns pubNub
+        every { chat.metadataRepository } returns AppContextMetadataRepository(pubNub)
         every {
             pubNub.getMemberships(
                 any(),
@@ -276,6 +282,7 @@ class UserTest {
         val sort = listOf(PNSortKey.PNAsc(PNMembershipKey.CHANNEL_ID))
         val getMemberships: GetMemberships = mock(MockMode.strict)
         every { chat.pubNub } returns pubNub
+        every { chat.metadataRepository } returns AppContextMetadataRepository(pubNub)
         every {
             pubNub.getMemberships(
                 any(),
@@ -303,6 +310,27 @@ class UserTest {
                         it.includeChannelType && it.includeChannelStatus
                 }
             )
+        }
+    }
+
+    @Test
+    fun getChannelRestrictions_returnsEmptyRestrictionWhenNoneExists() {
+        val channel = ChannelImpl(chat = chat, id = channelId)
+        val getMemberships: GetMemberships = mock(MockMode.strict)
+        every { chat.pubNub } returns pubNub
+        every { chat.metadataRepository } returns AppContextMetadataRepository(pubNub)
+        every { pubNub.getMemberships(any(), any(), any(), any(), any(), include = any()) } returns getMemberships
+        every { getMemberships.async(any()) } calls { (callback: Consumer<Result<PNChannelMembershipArrayResult>>) ->
+            callback.accept(Result.success(PNChannelMembershipArrayResult(200, listOf(), 0, null, null)))
+        }
+
+        objectUnderTest.getChannelRestrictions(channel).async { result ->
+            assertTrue(result.isSuccess)
+            val restriction = result.getOrNull()!!
+            assertEquals(id, restriction.userId)
+            assertEquals(channelId, restriction.channelId)
+            assertFalse(restriction.ban)
+            assertFalse(restriction.mute)
         }
     }
 

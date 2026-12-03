@@ -13,6 +13,7 @@ import com.pubnub.chat.internal.ChatInternal
 import com.pubnub.chat.internal.defaultGetMessageResponseBody
 import com.pubnub.chat.internal.error.PubNubErrorMessage.ERROR_HANDLING_ONMESSAGE_EVENT
 import com.pubnub.chat.internal.message.MessageImpl
+import com.pubnub.chat.internal.util.appContextEqualsFilter
 import com.pubnub.chat.types.GetChannelsResponse
 import com.pubnub.kmp.PNFuture
 import com.pubnub.kmp.asFuture
@@ -57,7 +58,7 @@ data class ChannelGroupImpl internal constructor(
 
     private fun createFinalFilterToApply(currentFilter: String? = null, channelIdentifiers: List<String>): String? {
         val channelsFilter = channelIdentifiers.joinToString(" || ") {
-            "id == '$it'"
+            appContextEqualsFilter("id", it)
         }
         return currentFilter?.let {
             it.plus(" && ($channelsFilter)")
