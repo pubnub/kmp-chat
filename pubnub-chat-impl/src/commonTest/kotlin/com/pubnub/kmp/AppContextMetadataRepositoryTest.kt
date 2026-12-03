@@ -3,18 +3,24 @@ package com.pubnub.kmp
 import com.pubnub.api.PubNub
 import com.pubnub.api.PubNubException
 import com.pubnub.api.endpoints.objects.channel.GetChannelMetadata
+import com.pubnub.api.endpoints.objects.channel.SetChannelMetadata
+import com.pubnub.api.endpoints.objects.member.ManageChannelMembers
+import com.pubnub.api.endpoints.objects.membership.GetMemberships
 import com.pubnub.api.endpoints.objects.uuid.GetAllUUIDMetadata
 import com.pubnub.api.endpoints.objects.uuid.GetUUIDMetadata
 import com.pubnub.api.endpoints.objects.uuid.SetUUIDMetadata
 import com.pubnub.api.models.consumer.objects.PNPage
 import com.pubnub.api.models.consumer.objects.channel.PNChannelMetadata
 import com.pubnub.api.models.consumer.objects.channel.PNChannelMetadataResult
+import com.pubnub.api.models.consumer.objects.member.PNMemberArrayResult
+import com.pubnub.api.models.consumer.objects.membership.PNChannelMembershipArrayResult
 import com.pubnub.api.models.consumer.objects.uuid.PNUUIDMetadata
 import com.pubnub.api.models.consumer.objects.uuid.PNUUIDMetadataArrayResult
 import com.pubnub.api.models.consumer.objects.uuid.PNUUIDMetadataResult
 import com.pubnub.api.utils.PatchValue
 import com.pubnub.api.v2.callbacks.Consumer
 import com.pubnub.api.v2.callbacks.Result
+import com.pubnub.chat.User
 import com.pubnub.chat.internal.ChatInternal
 import com.pubnub.chat.internal.metadata.AppContextMetadataRepository
 import com.pubnub.chat.types.ChannelType
@@ -25,6 +31,7 @@ import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.capture.Capture
+import dev.mokkery.matcher.capture.SlotCapture
 import dev.mokkery.matcher.capture.capture
 import dev.mokkery.matcher.capture.get
 import dev.mokkery.mock
@@ -207,5 +214,115 @@ class AppContextMetadataRepositoryTest {
         @Suppress("UNCHECKED_CAST")
         val storedCustom = (customSlot.get() as? Map<String, Any?>)?.toMap()
         assertEquals(mapOf("m" to "a,b"), storedCustom)
+    }
+
+    @Test
+    fun getUserRestrictions_forOneChannel_filtersByThePrefixedModerationChannel() = runTest {
+        val filterSlot = stubGetMemberships()
+
+        repository.getUserRestrictions(userId = "user1", channelId = "channel1", limit = null, page = null, sort = listOf())
+            .await()
+
+        assertEquals("channel.id == 'PUBNUB_INTERNAL_MODERATION_channel1'", filterSlot.get())
+    }
+
+    @Test
+    fun getUserRestrictions_forAllChannels_filtersByTheModerationPrefix() = runTest {
+        val filterSlot = stubGetMemberships()
+
+        repository.getUserRestrictions(userId = "user1", channelId = null, limit = null, page = null, sort = listOf())
+            .await()
+
+        assertEquals("channel.id LIKE 'PUBNUB_INTERNAL_MODERATION_*'", filterSlot.get())
+    }
+
+    @Test
+    fun removeRestriction_whenModerationChannelIsMissing_createsItAndUsesThePrefixedId() = runTest {
+        val setChannelMetadataEndpoint: SetChannelMetadata = mock(MockMode.strict)
+        val manageChannelMembersEndpoint: ManageChannelMembers = mock(MockMode.strict)
+        stubGetChannel(Result.failure(notFound))
+        every {
+            pubNub.setChannelMetadata(any(), any(), any(), any(), any(), any(), any())
+        } returns setChannelMetadataEndpoint
+        every { setChannelMetadataEndpoint.async(any()) } calls { (callback: Consumer<Result<PNChannelMetadataResult>>) ->
+            callback.accept(Result.success(PNChannelMetadataResult(200, channelMetadata())))
+        }
+        every {
+            pubNub.removeChannelMembers(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns manageChannelMembersEndpoint
+        every { manageChannelMembersEndpoint.async(any()) } calls { (callback: Consumer<Result<PNMemberArrayResult>>) ->
+            callback.accept(Result.success(PNMemberArrayResult(200, listOf(), 0, null, null)))
+        }
+
+        repository.removeRestriction(channelId = "channel1", userId = "user1").await()
+
+        verify { pubNub.getChannelMetadata("PUBNUB_INTERNAL_MODERATION_channel1", includeCustom = true) }
+        verify {
+            pubNub.setChannelMetadata(
+                channel = "PUBNUB_INTERNAL_MODERATION_channel1",
+                name = any(),
+                description = any(),
+                custom = any(),
+                includeCustom = true,
+                type = ChannelType.PUBNUB_PRIVATE.stringValue,
+                status = any()
+            )
+        }
+        verify {
+            pubNub.removeChannelMembers(
+                "PUBNUB_INTERNAL_MODERATION_channel1",
+                listOf("user1"),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        }
+    }
+
+    @Test
+    fun getMemberships_withoutFilter_hidesModerationChannels() = runTest {
+        val filterSlot = stubGetMemberships()
+        val user: User = mock(MockMode.autoUnit)
+        every { user.id } returns "user1"
+
+        repository.getMemberships(chat, user, limit = null, page = null, filter = null, sort = listOf()).await()
+
+        assertEquals("!(channel.id LIKE 'PUBNUB_INTERNAL_MODERATION_*')", filterSlot.get())
+    }
+
+    @Test
+    fun getMemberships_withFilter_combinesItWithTheModerationExclusion() = runTest {
+        val filterSlot = stubGetMemberships()
+        val user: User = mock(MockMode.autoUnit)
+        every { user.id } returns "user1"
+
+        repository.getMemberships(chat, user, limit = null, page = null, filter = "channel.id == 'c1'", sort = listOf())
+            .await()
+
+        assertEquals("!(channel.id LIKE 'PUBNUB_INTERNAL_MODERATION_*') && (channel.id == 'c1')", filterSlot.get())
+    }
+
+    private fun stubGetMemberships(): SlotCapture<String?> {
+        val getMembershipsEndpoint: GetMemberships = mock(MockMode.strict)
+        val filterSlot = Capture.slot<String?>()
+        every {
+            pubNub.getMemberships(
+                userId = any(),
+                limit = any(),
+                page = any(),
+                filter = capture(filterSlot),
+                sort = any(),
+                include = any()
+            )
+        } returns getMembershipsEndpoint
+        every { getMembershipsEndpoint.async(any()) } calls { (callback: Consumer<Result<PNChannelMembershipArrayResult>>) ->
+            callback.accept(Result.success(PNChannelMembershipArrayResult(200, listOf(), 0, null, null)))
+        }
+        return filterSlot
     }
 }

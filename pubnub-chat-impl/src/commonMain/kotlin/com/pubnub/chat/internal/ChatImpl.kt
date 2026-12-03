@@ -142,7 +142,7 @@ class ChatImpl(
     override val metadataRepository: MetadataRepository = AppContextMetadataRepository(pubNub)
 
     override val mutedUsersManager =
-        MutedUsersManagerImpl(pubNub, pubNub.configuration.userId.value, config.syncMutedUsers, metadataRepository)
+        MutedUsersManagerImpl(pubNub.configuration.userId.value, config.syncMutedUsers, metadataRepository)
 
     private val suggestedChannelsCache: MutableMap<String, List<Channel>> = mutableMapOf()
     private val suggestedUsersCache: MutableMap<String, List<User>> = mutableMapOf()
@@ -685,66 +685,50 @@ class ChatImpl(
         if (this.pubNub.configuration.secretKey.isEmpty()) {
             return log.logErrorAndReturnException(MODERATION_CAN_BE_SET_ONLY_BY_CLIENT_HAVING_SECRET_KEY).asFuture()
         }
-        val channel: String = INTERNAL_MODERATION_PREFIX + restriction.channelId
         val userId = restriction.userId
-        // if "Enforce referential integrity for memberships" is enabled we need to make sure that channel exists in AppContext
-        return createChannel(channel, type = ChannelType.PUBNUB_PRIVATE).catch { exception ->
-            if (exception.message == CHANNEL_ID_ALREADY_EXIST) {
-                Result.success(Unit)
-            } else {
-                Result.failure(exception)
-            }
-        }.thenAsync {
-            val moderationEvent: PNFuture<Unit> =
-                if (!restriction.ban && !restriction.mute) {
-                    metadataRepository.removeRestriction(moderationChannelId = channel, userId = userId)
-                        .alsoAsync { _ ->
-                            emitEvent(
-                                channelId = INTERNAL_USER_MODERATION_CHANNEL_PREFIX + userId,
-                                payload = EventContent.Moderation(
-                                    channelId = channel,
-                                    restriction = RestrictionType.LIFT,
-                                    reason = restriction.reason
-                                ),
-                            )
-                        }
-                } else {
-                    val custom = createCustomObject(
-                        mapOf(
-                            RESTRICTION_BAN to restriction.ban,
-                            RESTRICTION_MUTE to restriction.mute,
-                            RESTRICTION_REASON to restriction.reason
-                        )
+        // the Moderation event has always carried the prefixed moderation channel ID, keep it that way
+        val moderationChannelId: String = INTERNAL_MODERATION_PREFIX + restriction.channelId
+        return if (!restriction.ban && !restriction.mute) {
+            metadataRepository.removeRestriction(channelId = restriction.channelId, userId = userId)
+                .alsoAsync { _ ->
+                    emitEvent(
+                        channelId = INTERNAL_USER_MODERATION_CHANNEL_PREFIX + userId,
+                        payload = EventContent.Moderation(
+                            channelId = moderationChannelId,
+                            restriction = RestrictionType.LIFT,
+                            reason = restriction.reason
+                        ),
                     )
-                    // if "Enforce referential integrity for memberships" is enabled we need to make sure that user exists in AppContext
-                    createUser(id = userId).catch { exception ->
-                        if (exception.message == USER_ID_ALREADY_EXIST) {
-                            Result.success(Unit)
-                        } else {
-                            Result.failure(exception)
-                        }
-                    }.thenAsync {
-                        metadataRepository.setRestriction(
-                            moderationChannelId = channel,
-                            userId = userId,
-                            custom = custom
-                        ).alsoAsync { _ ->
-                            emitEvent(
-                                channelId = INTERNAL_USER_MODERATION_CHANNEL_PREFIX + userId,
-                                payload = EventContent.Moderation(
-                                    channelId = channel,
-                                    restriction = if (restriction.ban) {
-                                        RestrictionType.BAN
-                                    } else {
-                                        RestrictionType.MUTE
-                                    },
-                                    reason = restriction.reason
-                                ),
-                            )
-                        }
-                    }
                 }
-            moderationEvent
+        } else {
+            if (!isValidId(userId)) {
+                return log.logErrorAndReturnException(ID_IS_REQUIRED).asFuture()
+            }
+            val custom = createCustomObject(
+                mapOf(
+                    RESTRICTION_BAN to restriction.ban,
+                    RESTRICTION_MUTE to restriction.mute,
+                    RESTRICTION_REASON to restriction.reason
+                )
+            )
+            metadataRepository.setRestriction(
+                channelId = restriction.channelId,
+                userId = userId,
+                custom = custom
+            ).alsoAsync { _ ->
+                emitEvent(
+                    channelId = INTERNAL_USER_MODERATION_CHANNEL_PREFIX + userId,
+                    payload = EventContent.Moderation(
+                        channelId = moderationChannelId,
+                        restriction = if (restriction.ban) {
+                            RestrictionType.BAN
+                        } else {
+                            RestrictionType.MUTE
+                        },
+                        reason = restriction.reason
+                    ),
+                )
+            }
         }
     }
 
@@ -1068,6 +1052,7 @@ class ChatImpl(
     }
 
     override fun destroy() {
+        mutedUsersManager.close()
         timerManager.destroy()
         pubNub.destroy()
     }

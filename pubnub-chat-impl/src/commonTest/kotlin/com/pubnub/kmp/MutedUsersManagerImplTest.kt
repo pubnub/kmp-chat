@@ -1,32 +1,20 @@
 package com.pubnub.kmp
 
-import com.pubnub.api.PubNub
-import com.pubnub.api.v2.callbacks.StatusListener
 import com.pubnub.chat.internal.mutelist.MutedUsersManagerImpl
 import com.pubnub.kmp.utils.FakeMetadataRepository
 import com.pubnub.test.await
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class MutedUsersManagerImplTest {
-    private val pubNub: PubNub = mock(MockMode.strict)
     private val repository = FakeMetadataRepository()
     private val userId = "me"
     private val storageId = "PN_PRV.me.mute1"
 
-    private fun createManager(syncEnabled: Boolean): MutedUsersManagerImpl {
-        if (syncEnabled) {
-            every { pubNub.addListener(any<StatusListener>()) } returns Unit
-        }
-        return MutedUsersManagerImpl(pubNub, userId, syncEnabled, repository)
-    }
+    private fun createManager(syncEnabled: Boolean): MutedUsersManagerImpl =
+        MutedUsersManagerImpl(userId, syncEnabled, repository)
 
     @Test
     fun loadMutedUsers_readsTheMuteListFromTheRepository() = runTest {
@@ -86,6 +74,16 @@ class MutedUsersManagerImplTest {
 
         repository.emitMutedUsers(storageId, emptySet())
         assertTrue(manager.mutedUsers.isEmpty())
+    }
+
+    @Test
+    fun close_stopsTheMuteListStream() {
+        val manager = createManager(syncEnabled = true)
+        assertEquals(1, repository.activeMutedUsersStreams)
+
+        manager.close()
+
+        assertEquals(0, repository.activeMutedUsersStreams)
     }
 
     @Test

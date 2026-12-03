@@ -105,15 +105,12 @@ data class UserImpl(
         filter: String?,
         sort: Collection<PNSortKey<PNMembershipKey>>,
     ): PNFuture<MembershipsResponse> {
-        val internalModerationFilter = "!(channel.id LIKE '${INTERNAL_MODERATION_PREFIX}*')"
-        val effectiveFilter: String = filter?.let { "$internalModerationFilter && ($filter)" } ?: internalModerationFilter
-
         return chat.metadataRepository.getMemberships(
             chat = chat,
             user = this,
             limit = limit,
             page = page,
-            filter = effectiveFilter,
+            filter = filter,
             sort = sort,
         ).catch { exception ->
             Result.failure(PubNubException(PubNubErrorMessage.FAILED_TO_RETRIEVE_GET_MEMBERSHIP_DATA, exception))
@@ -244,16 +241,9 @@ data class UserImpl(
         page: PNPage? = null,
         sort: Collection<PNSortKey<PNMembershipKey>> = listOf(),
     ): PNFuture<GetRestrictionsResponse> {
-        val filter: String =
-            if (channel != null) {
-                "channel.id == '${INTERNAL_MODERATION_PREFIX}${channel.id}'"
-            } else {
-                "channel.id LIKE '${INTERNAL_MODERATION_PREFIX}*'"
-            }
-
         return chat.metadataRepository.getUserRestrictions(
             userId = id,
-            filter = filter,
+            channelId = channel?.id,
             limit = limit,
             page = page,
             sort = sort,

@@ -1,6 +1,9 @@
 package com.pubnub.chat.internal.metadata
 
 import com.pubnub.api.PubNub
+import com.pubnub.api.PubNubException
+import com.pubnub.api.enums.PNStatusCategory
+import com.pubnub.api.models.consumer.PNStatus
 import com.pubnub.api.models.consumer.objects.PNKey
 import com.pubnub.api.models.consumer.objects.PNMemberKey
 import com.pubnub.api.models.consumer.objects.PNMembershipKey
@@ -22,6 +25,7 @@ import com.pubnub.api.models.consumer.pubsub.objects.PNSetChannelMetadataEventMe
 import com.pubnub.api.models.consumer.pubsub.objects.PNSetMembershipEventMessage
 import com.pubnub.api.models.consumer.pubsub.objects.PNSetUUIDMetadataEventMessage
 import com.pubnub.api.utils.PatchValue
+import com.pubnub.api.v2.callbacks.Result
 import com.pubnub.chat.Channel
 import com.pubnub.chat.Membership
 import com.pubnub.chat.Message
@@ -34,6 +38,8 @@ import com.pubnub.chat.internal.TYPE_PUBNUB_PRIVATE
 import com.pubnub.chat.internal.UserImpl
 import com.pubnub.chat.internal.channel.ChannelImpl
 import com.pubnub.chat.internal.channel.ThreadChannelImpl
+import com.pubnub.chat.internal.error.PubNubErrorMessage.FAILED_TO_CREATE_UPDATE_CHANNEL_DATA
+import com.pubnub.chat.internal.error.PubNubErrorMessage.FAILED_TO_CREATE_UPDATE_USER_DATA
 import com.pubnub.chat.internal.restrictions.RestrictionImpl
 import com.pubnub.chat.internal.util.nullOn404
 import com.pubnub.chat.membership.MembersResponse
@@ -44,10 +50,14 @@ import com.pubnub.chat.types.GetChannelsResponse
 import com.pubnub.chat.user.GetUsersResponse
 import com.pubnub.kmp.CustomObject
 import com.pubnub.kmp.PNFuture
+import com.pubnub.kmp.asFuture
+import com.pubnub.kmp.catch
 import com.pubnub.kmp.createCustomObject
 import com.pubnub.kmp.createEventListener
+import com.pubnub.kmp.createStatusListener
 import com.pubnub.kmp.remember
 import com.pubnub.kmp.then
+import com.pubnub.kmp.thenAsync
 
 /**
  * [MetadataRepository] that keeps the metadata in AppContext of the PubNub Core SDK.
@@ -157,7 +167,7 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
     }
 
     override fun streamMutedUsers(mutedUsersStorageId: String, callback: (Set<String>) -> Unit): AutoCloseable {
-        val listener = createEventListener(
+        val eventListener = createEventListener(
             pubNub,
             onObjects = { _, objectEvent ->
                 when (val message = objectEvent.extractedMessage) {
@@ -177,8 +187,23 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
                 }
             }
         )
-        pubNub.addListener(listener)
-        return AutoCloseable { pubNub.removeListener(listener) }
+        val statusListener = createStatusListener(pubNub) { _, status: PNStatus ->
+            if (status.category == PNStatusCategory.PNConnectedCategory || status.category == PNStatusCategory.PNSubscriptionChanged) {
+                if (mutedUsersStorageId !in pubNub.getSubscribedChannels()) {
+                    // The client might have been offline for a while and missed some updates so load the list first
+                    getMutedUsers(mutedUsersStorageId).async { result -> result.onSuccess(callback) }
+                    pubNub.subscribe(listOf(mutedUsersStorageId))
+                }
+            }
+        }
+        pubNub.addListener(eventListener)
+        pubNub.addListener(statusListener)
+
+        return AutoCloseable {
+            pubNub.removeListener(statusListener)
+            pubNub.removeListener(eventListener)
+            pubNub.unsubscribe(listOf(mutedUsersStorageId))
+        }
     }
 
     override fun getChannel(chat: ChatInternal, channelId: String): PNFuture<Channel?> {
@@ -258,11 +283,14 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         filter: String?,
         sort: Collection<PNSortKey<PNMembershipKey>>,
     ): PNFuture<MembershipsResponse> {
+        // restrictions are stored as memberships of moderation channels, hide them
+        val internalModerationFilter = "!(channel.id LIKE '$INTERNAL_MODERATION_PREFIX*')"
+        val effectiveFilter = filter?.let { "$internalModerationFilter && ($filter)" } ?: internalModerationFilter
         return pubNub.getMemberships(
             userId = user.id,
             limit = limit,
             page = page,
-            filter = filter,
+            filter = effectiveFilter,
             sort = sort,
             include = MembershipInclude(
                 includeCustom = true,
@@ -379,11 +407,16 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
 
     override fun getUserRestrictions(
         userId: String,
-        filter: String,
+        channelId: String?,
         limit: Int?,
         page: PNPage?,
         sort: Collection<PNSortKey<PNMembershipKey>>,
     ): PNFuture<GetRestrictionsResponse> {
+        val filter = if (channelId != null) {
+            "channel.id == '${moderationChannelId(channelId)}'"
+        } else {
+            "channel.id LIKE '$INTERNAL_MODERATION_PREFIX*'"
+        }
         return pubNub.getMemberships(
             userId = userId,
             limit = limit,
@@ -421,7 +454,7 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         sort: Collection<PNSortKey<PNMemberKey>>,
     ): PNFuture<GetRestrictionsResponse> {
         return pubNub.getChannelMembers(
-            channel = "$INTERNAL_MODERATION_PREFIX$channelId",
+            channel = moderationChannelId(channelId),
             limit = limit,
             page = page,
             filter = userId?.let { "uuid.id == '$userId'" },
@@ -449,13 +482,53 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         }
     }
 
-    override fun setRestriction(moderationChannelId: String, userId: String, custom: CustomObject): PNFuture<Unit> {
+    override fun setRestriction(channelId: String, userId: String, custom: CustomObject): PNFuture<Unit> {
+        val moderationChannelId = moderationChannelId(channelId)
         val members = listOf(PNMember.Partial(uuidId = userId, custom = custom, null))
-        return pubNub.setChannelMembers(channel = moderationChannelId, users = members).then { }
+
+        return ensureModerationChannelExists(moderationChannelId)
+            .thenAsync { ensureUserExists(userId) }
+            .thenAsync { pubNub.setChannelMembers(channel = moderationChannelId, users = members) }
+            .then { }
     }
 
-    override fun removeRestriction(moderationChannelId: String, userId: String): PNFuture<Unit> {
-        return pubNub.removeChannelMembers(channel = moderationChannelId, uuids = listOf(userId)).then { }
+    override fun removeRestriction(channelId: String, userId: String): PNFuture<Unit> {
+        val moderationChannelId = moderationChannelId(channelId)
+        return ensureModerationChannelExists(moderationChannelId)
+            .thenAsync { pubNub.removeChannelMembers(channel = moderationChannelId, uuids = listOf(userId)) }
+            .then { }
+    }
+
+    private fun moderationChannelId(channelId: String) = "$INTERNAL_MODERATION_PREFIX$channelId"
+
+    // if "Enforce referential integrity for memberships" is enabled the moderation channel must exist in AppContext
+    private fun ensureModerationChannelExists(moderationChannelId: String): PNFuture<Unit> {
+        return pubNub.getChannelMetadata(channel = moderationChannelId, includeCustom = true).nullOn404().thenAsync { existing ->
+            if (existing != null) {
+                Unit.asFuture()
+            } else {
+                pubNub.setChannelMetadata(
+                    channel = moderationChannelId,
+                    includeCustom = true,
+                    type = ChannelType.PUBNUB_PRIVATE.stringValue
+                ).then { }.catch { exception ->
+                    Result.failure(PubNubException(FAILED_TO_CREATE_UPDATE_CHANNEL_DATA, exception))
+                }
+            }
+        }
+    }
+
+    // if "Enforce referential integrity for memberships" is enabled the restricted user must exist in AppContext
+    private fun ensureUserExists(userId: String): PNFuture<Unit> {
+        return pubNub.getUUIDMetadata(uuid = userId, includeCustom = true).nullOn404().thenAsync { existing ->
+            if (existing != null) {
+                Unit.asFuture()
+            } else {
+                pubNub.setUUIDMetadata(uuid = userId, includeCustom = true).then { }.catch { exception ->
+                    Result.failure(PubNubException(FAILED_TO_CREATE_UPDATE_USER_DATA, exception))
+                }
+            }
+        }
     }
 
     override fun streamUserUpdates(

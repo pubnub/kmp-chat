@@ -161,7 +161,7 @@ internal class FakeMetadataRepository : MetadataRepository {
 
     override fun getUserRestrictions(
         userId: String,
-        filter: String,
+        channelId: String?,
         limit: Int?,
         page: PNPage?,
         sort: Collection<PNSortKey<PNMembershipKey>>,
@@ -175,10 +175,10 @@ internal class FakeMetadataRepository : MetadataRepository {
         sort: Collection<PNSortKey<PNMemberKey>>,
     ): PNFuture<GetRestrictionsResponse> = notUsed()
 
-    override fun setRestriction(moderationChannelId: String, userId: String, custom: CustomObject): PNFuture<Unit> =
+    override fun setRestriction(channelId: String, userId: String, custom: CustomObject): PNFuture<Unit> =
         notUsed()
 
-    override fun removeRestriction(moderationChannelId: String, userId: String): PNFuture<Unit> = notUsed()
+    override fun removeRestriction(channelId: String, userId: String): PNFuture<Unit> = notUsed()
 
     override fun streamUserUpdates(
         chat: ChatInternal,

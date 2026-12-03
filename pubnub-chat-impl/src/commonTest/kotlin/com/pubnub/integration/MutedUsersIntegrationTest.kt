@@ -32,7 +32,7 @@ class MutedUsersIntegrationTest : BaseChatIntegrationTest() {
     private fun getMutedUsers(
         sync: Boolean = false
     ): MutedUsersManager =
-        MutedUsersManagerImpl(pubnub, pubnub.configuration.userId.value, sync, AppContextMetadataRepository(pubnub))
+        MutedUsersManagerImpl(pubnub.configuration.userId.value, sync, AppContextMetadataRepository(pubnub))
 
     @Test
     fun muteUser_adds_user_to_set() {
@@ -68,7 +68,6 @@ class MutedUsersIntegrationTest : BaseChatIntegrationTest() {
     fun sync_updates_between_clients() = runTest {
         val mutedUsers1 = getMutedUsers(true)
         val mutedUsers2 = MutedUsersManagerImpl(
-            pubnub02,
             pubnub.configuration.userId.value,
             true,
             AppContextMetadataRepository(pubnub02)
