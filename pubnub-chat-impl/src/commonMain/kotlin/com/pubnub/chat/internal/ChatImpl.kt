@@ -680,6 +680,7 @@ class ChatImpl(
         return subscription
     }
 
+    @Suppress("ReturnCount")
     override fun setRestrictions(
         restriction: Restriction
     ): PNFuture<Unit> {
