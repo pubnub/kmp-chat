@@ -55,3 +55,9 @@ internal fun <T> PNFuture<T>.nullOn404() = catch {
         Result.failure(it)
     }
 }
+
+/**
+ * Builds an App Context equality filter (e.g. `channel.id == 'abc'`) with [value] safely escaped.
+ */
+internal fun appContextEqualsFilter(field: String, value: String): String =
+    "$field == '${escapeAppContextFilterValue(value)}'"
