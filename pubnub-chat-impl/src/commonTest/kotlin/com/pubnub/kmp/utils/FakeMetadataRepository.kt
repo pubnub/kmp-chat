@@ -79,7 +79,19 @@ internal class FakeMetadataRepository : MetadataRepository {
         page: PNPage?,
     ): PNFuture<GetUsersResponse> = notUsed()
 
-    override fun setUser(
+    override fun createUser(
+        chat: ChatInternal,
+        id: String,
+        name: String?,
+        externalId: String?,
+        profileUrl: String?,
+        email: String?,
+        custom: CustomObject?,
+        type: String?,
+        status: String?,
+    ): PNFuture<User> = notUsed()
+
+    override fun patchUser(
         chat: ChatInternal,
         id: String,
         name: String?,
