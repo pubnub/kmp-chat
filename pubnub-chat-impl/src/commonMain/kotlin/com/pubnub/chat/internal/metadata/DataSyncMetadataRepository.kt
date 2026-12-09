@@ -1,5 +1,7 @@
 package com.pubnub.chat.internal.metadata
 
+import com.pubnub.api.PubNub
+import com.pubnub.api.PubNubException
 import com.pubnub.api.models.consumer.objects.PNKey
 import com.pubnub.api.models.consumer.objects.PNMemberKey
 import com.pubnub.api.models.consumer.objects.PNMembershipKey
@@ -11,6 +13,8 @@ import com.pubnub.chat.Message
 import com.pubnub.chat.ThreadChannel
 import com.pubnub.chat.User
 import com.pubnub.chat.internal.ChatInternal
+import com.pubnub.chat.internal.error.PubNubErrorMessage.PREVIOUS_PAGE_NOT_SUPPORTED
+import com.pubnub.chat.internal.util.nullOn404
 import com.pubnub.chat.membership.MembersResponse
 import com.pubnub.chat.membership.MembershipsResponse
 import com.pubnub.chat.restrictions.GetRestrictionsResponse
@@ -19,13 +23,17 @@ import com.pubnub.chat.types.GetChannelsResponse
 import com.pubnub.chat.user.GetUsersResponse
 import com.pubnub.kmp.CustomObject
 import com.pubnub.kmp.PNFuture
+import com.pubnub.kmp.asFuture
+import com.pubnub.kmp.then
 
 /**
  * [MetadataRepository] that keeps the metadata in DataSync.
  */
-internal class DataSyncMetadataRepository : MetadataRepository {
+internal class DataSyncMetadataRepository(private val pubNub: PubNub) : MetadataRepository {
     override fun getUser(chat: ChatInternal, userId: String): PNFuture<User?> {
-        TODO("Not yet implemented")
+        return pubNub.dataSync.getUser(userId)
+            .then { result -> result.data.toUser(chat) }
+            .nullOn404()
     }
 
     override fun getUsers(
@@ -35,10 +43,28 @@ internal class DataSyncMetadataRepository : MetadataRepository {
         limit: Int?,
         page: PNPage?,
     ): PNFuture<GetUsersResponse> {
-        TODO("Not yet implemented")
+        if (page is PNPage.PNPrev) {
+            return PubNubException(PREVIOUS_PAGE_NOT_SUPPORTED).asFuture()
+        }
+        return pubNub.dataSync.getUsers(
+            filterFast = filter,
+            sort = sort.map { it.toDataSyncSortField() },
+            limit = limit,
+            cursor = page?.pageHash,
+        ).then { result ->
+            val users = result.data.map {
+                it.toUser(chat)
+            }
+            GetUsersResponse(
+                users = users,
+                next = result.next.cursor?.takeIf { result.next.hasNext }?.let { PNPage.PNNext(it) },
+                prev = null,
+                total = users.size,
+            )
+        }
     }
 
-    override fun setUser(
+    override fun createUser(
         chat: ChatInternal,
         id: String,
         name: String?,
@@ -49,15 +75,60 @@ internal class DataSyncMetadataRepository : MetadataRepository {
         type: String?,
         status: String?,
     ): PNFuture<User> {
-        TODO("Not yet implemented")
+        val fields = DataSyncUserFields(
+            name,
+            externalId,
+            profileUrl,
+            email,
+            custom,
+            type,
+            status
+        )
+        return pubNub.dataSync.createUser(
+            classVersion = DATA_SYNC_USER_CLASS_VERSION,
+            userId = id,
+            status = fields.status,
+            payload = fields.toPayload(),
+        ).then { result -> result.data.toUser(chat) }
+    }
+
+    override fun patchUser(
+        chat: ChatInternal,
+        id: String,
+        name: String?,
+        externalId: String?,
+        profileUrl: String?,
+        email: String?,
+        custom: CustomObject?,
+        type: String?,
+        status: String?,
+    ): PNFuture<User> {
+        return patch(
+            chat = chat,
+            id = id,
+            fields = DataSyncUserFields(name, externalId, profileUrl, email, custom, type, status),
+            ifMatch = null
+        )
     }
 
     override fun updateUser(chat: ChatInternal, user: User, values: User.UpdatableValues): PNFuture<User> {
-        TODO("Not yet implemented")
+        return patch(chat, user.id, values.toDataSyncUserFields(), ifMatch = user.eTag)
     }
 
-    override fun removeUser(userId: String): PNFuture<Unit> {
-        TODO("Not yet implemented")
+    override fun removeUser(userId: String): PNFuture<Unit> =
+        pubNub.dataSync.removeUser(userId)
+            .then { }.nullOn404()
+            .then { }
+
+    private fun patch(chat: ChatInternal, id: String, fields: DataSyncUserFields, ifMatch: String?): PNFuture<User> {
+        val operations = fields.toPatchOperations()
+
+        if (operations.isEmpty()) {
+            return pubNub.dataSync.getUser(id).then { result -> result.data.toUser(chat) }
+        }
+
+        return pubNub.dataSync.updateUser(userId = id, operations = operations, ifMatch = ifMatch)
+            .then { result -> result.data.toUser(chat) }
     }
 
     override fun getMutedUsers(mutedUsersStorageId: String): PNFuture<Set<String>> {

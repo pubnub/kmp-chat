@@ -139,7 +139,6 @@ class ChatImpl(
         UserImpl(this, pubNub.configuration.userId.value, name = pubNub.configuration.userId.value)
         private set
 
-    // the only place where the metadata repository is chosen and created
     override val metadataRepository: MetadataRepository = AppContextMetadataRepository(pubNub)
 
     override val mutedUsersManager =
@@ -244,7 +243,8 @@ class ChatImpl(
             if (user != null) {
                 log.pnError(USER_ID_ALREADY_EXIST)
             } else {
-                setUserMetadata(
+                metadataRepository.createUser(
+                    chat = this,
                     id = id,
                     name = name,
                     externalId = externalId,
@@ -253,7 +253,7 @@ class ChatImpl(
                     custom = custom,
                     type = type,
                     status = status
-                )
+                ).wrapUserWriteError()
             }
         }
     }
@@ -337,7 +337,17 @@ class ChatImpl(
 
         return getUser(id).thenAsync { user ->
             if (user != null) {
-                setUserMetadata(id, name, externalId, profileUrl, email, custom, type, status)
+                metadataRepository.patchUser(
+                    chat = this,
+                    id = id,
+                    name = name,
+                    externalId = externalId,
+                    profileUrl = profileUrl,
+                    email = email,
+                    custom = custom,
+                    type = type,
+                    status = status
+                ).wrapUserWriteError()
             } else {
                 log.pnError(USER_NOT_EXIST)
             }
@@ -1250,29 +1260,8 @@ class ChatImpl(
         }
     }
 
-    private fun setUserMetadata(
-        id: String,
-        name: String?,
-        externalId: String?,
-        profileUrl: String?,
-        email: String?,
-        custom: CustomObject?,
-        type: String? = null,
-        status: String? = null,
-    ): PNFuture<User> {
-        return metadataRepository.setUser(
-            chat = this,
-            id = id,
-            name = name,
-            externalId = externalId,
-            profileUrl = profileUrl,
-            email = email,
-            custom = custom,
-            type = type,
-            status = status
-        ).catch { exception ->
-            Result.failure(PubNubException(FAILED_TO_CREATE_UPDATE_USER_DATA, exception))
-        }
+    private fun PNFuture<User>.wrapUserWriteError(): PNFuture<User> = catch { exception ->
+        Result.failure(PubNubException(FAILED_TO_CREATE_UPDATE_USER_DATA, exception))
     }
 
     companion object {

@@ -200,10 +200,10 @@ fast-text-encoding@^1.0.6:
   resolved "https://registry.yarnpkg.com/fast-text-encoding/-/fast-text-encoding-1.0.6.tgz#0aa25f7f638222e3396d72bf936afcf1d42d6867"
   integrity sha512-VhXlQgj9ioXCqGstD37E/HBeqEGV/qOD/kmbVG8h5xKBYvM1L3lR1Zn4555cQ8GkYbJa8aJSipLPndE1k6zK2w==
 
-fflate@^0.8.2:
-  version "0.8.2"
-  resolved "https://registry.yarnpkg.com/fflate/-/fflate-0.8.2.tgz#fc8631f5347812ad6028bbe4a2308b2792aa1dea"
-  integrity sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A==
+fflate@^0.8.3:
+  version "0.8.4"
+  resolved "https://registry.yarnpkg.com/fflate/-/fflate-0.8.4.tgz#a30a20ba2cadec377d4a029cb9e530e9af10c880"
+  integrity sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==
 
 find-up@^5.0.0:
   version "5.0.0"
@@ -423,19 +423,19 @@ picocolors@^1.1.1:
   resolved "https://registry.yarnpkg.com/picocolors/-/picocolors-1.1.1.tgz#3d321af3eab939b083c8f929a1d12cda81c26b6b"
   integrity sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==
 
-pubnub@13.1.2:
-  version "13.1.2"
-  resolved "https://registry.yarnpkg.com/pubnub/-/pubnub-13.1.2.tgz#f926178a5a60c16e2615100a193d70aa30db7949"
-  integrity sha512-RikmxjZDGQNKvjL3EjQINFtRtnH9mmAi0PfELObqG/czzemgX2Bz6z+Z+eGInpL6dz3fvbWj4rcjeOthi3CJ0A==
+pubnub@14.1.0:
+  version "14.1.0"
+  resolved "https://registry.yarnpkg.com/pubnub/-/pubnub-14.1.0.tgz#06c701dccadb0a7d167c7bdece20d4b138c5639e"
+  integrity sha512-zxOTFppplKUe0ZOBewsl7sh0TYU0v2jKgKKeHtdpq6Sy12FRpS7D0m59twG22oX7GMhHq6262iuNTixyVfINCw==
   dependencies:
     agentkeepalive "^3.5.2"
     buffer "^6.0.3"
     cbor-js "^0.1.0"
     cbor-sync "^1.0.4"
     fast-text-encoding "^1.0.6"
-    fflate "^0.8.2"
+    fflate "^0.8.3"
     lil-uuid "^0.1.1"
-    undici "^7.29.0"
+    undici "^7.30.2"
 
 randombytes@^2.1.0:
   version "2.1.0"
@@ -547,10 +547,10 @@ supports-color@^8.1.1:
   dependencies:
     has-flag "^4.0.0"
 
-undici@^7.29.0:
-  version "7.30.1"
-  resolved "https://registry.yarnpkg.com/undici/-/undici-7.30.1.tgz#360b3de104b94abc52729aa1a4a07e027aa71f73"
-  integrity sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==
+undici@^7.30.2:
+  version "7.30.5"
+  resolved "https://registry.yarnpkg.com/undici/-/undici-7.30.5.tgz#5630498632aa706a0705e650f5cd704020a4b217"
+  integrity sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA==
 
 which@^2.0.1:
   version "2.0.2"
