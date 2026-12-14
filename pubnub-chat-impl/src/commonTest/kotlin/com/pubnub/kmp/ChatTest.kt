@@ -69,6 +69,7 @@ import com.pubnub.chat.Channel
 import com.pubnub.chat.Message
 import com.pubnub.chat.User
 import com.pubnub.chat.config.ChatConfiguration
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.config.PushNotificationsConfig
 import com.pubnub.chat.internal.ChatImpl
 import com.pubnub.chat.internal.ChatInternal
@@ -168,7 +169,8 @@ class ChatTest : BaseTest() {
 
         every { pubnub.configuration } returns pnConfiguration
         chatConfig = ChatConfiguration(
-            typingTimeout = 2000.milliseconds
+            typingTimeout = 2000.milliseconds,
+            metadataStorage = MetadataStorage.APP_CONTEXT,
         )
 
         return chatConfig

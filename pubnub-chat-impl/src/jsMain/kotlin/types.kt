@@ -186,6 +186,7 @@ external interface ChatConfig {
     val customPayloads: CustomPayloadsJs?
     val emitReadReceiptEvents: EmitReadReceiptEventsJs?
     val syncMutedUsers: Boolean?
+    val metadataStorage: String?
 }
 
 external interface EmitReadReceiptEventsJs {

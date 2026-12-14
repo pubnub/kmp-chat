@@ -40,6 +40,7 @@ import com.pubnub.chat.ThreadChannel
 import com.pubnub.chat.User
 import com.pubnub.chat.config.ChatConfiguration
 import com.pubnub.chat.config.LogLevel
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.config.PushNotificationsConfig
 import com.pubnub.chat.internal.channel.BaseChannel
 import com.pubnub.chat.internal.channel.ChannelImpl
@@ -68,6 +69,7 @@ import com.pubnub.chat.internal.error.PubNubErrorMessage.THIS_THREAD_ID_ALREADY_
 import com.pubnub.chat.internal.error.PubNubErrorMessage.USER_ID_ALREADY_EXIST
 import com.pubnub.chat.internal.error.PubNubErrorMessage.USER_NOT_EXIST
 import com.pubnub.chat.internal.metadata.AppContextMetadataRepository
+import com.pubnub.chat.internal.metadata.DataSyncMetadataRepository
 import com.pubnub.chat.internal.metadata.MembershipInput
 import com.pubnub.chat.internal.metadata.MetadataRepository
 import com.pubnub.chat.internal.mutelist.MutedUsersManagerImpl
@@ -139,7 +141,10 @@ class ChatImpl(
         UserImpl(this, pubNub.configuration.userId.value, name = pubNub.configuration.userId.value)
         private set
 
-    override val metadataRepository: MetadataRepository = AppContextMetadataRepository(pubNub)
+    override val metadataRepository: MetadataRepository = when (config.metadataStorage) {
+        MetadataStorage.APP_CONTEXT -> AppContextMetadataRepository(pubNub)
+        MetadataStorage.DATA_SYNC -> DataSyncMetadataRepository(pubNub)
+    }
 
     override val mutedUsersManager =
         MutedUsersManagerImpl(pubNub.configuration.userId.value, config.syncMutedUsers, metadataRepository)

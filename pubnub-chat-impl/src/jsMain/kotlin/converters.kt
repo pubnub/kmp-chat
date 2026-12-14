@@ -1,4 +1,5 @@
 import com.pubnub.api.JsonElement
+import com.pubnub.api.PubNubException
 import com.pubnub.api.createJsonElement
 import com.pubnub.api.enums.PNPushEnvironment
 import com.pubnub.api.enums.PNPushType
@@ -11,6 +12,7 @@ import com.pubnub.api.models.consumer.objects.SortField
 import com.pubnub.chat.config.ChatConfiguration
 import com.pubnub.chat.config.CustomPayloads
 import com.pubnub.chat.config.EmitReadReceiptEvents
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.config.PushNotificationsConfig
 import com.pubnub.chat.config.RateLimitPerChannel
 import com.pubnub.chat.internal.encodeEventContentWithType
@@ -239,8 +241,17 @@ internal fun ChatConfig.toChatConfiguration(): ChatConfiguration {
         rateLimitPerChannel = rateLimitPerChannel.toKmp(),
         customPayloads = customPayloads.toKmp(),
         emitReadReceiptEvents = emitReadReceiptEvents?.toKmp() ?: EmitReadReceiptEvents(),
-        syncMutedUsers = syncMutedUsers == true
+        syncMutedUsers = syncMutedUsers == true,
+        metadataStorage = metadataStorage.toMetadataStorage(),
     )
+}
+
+private fun String?.toMetadataStorage(): MetadataStorage {
+    return when (this) {
+        "appContext" -> MetadataStorage.APP_CONTEXT
+        null, "dataSync" -> MetadataStorage.DATA_SYNC
+        else -> throw PubNubException("Unknown metadataStorage value: \"$this\". Expected \"appContext\" or \"dataSync\".")
+    }
 }
 
 private fun EmitReadReceiptEventsJs.toKmp(): Map<ChannelType, Boolean> {

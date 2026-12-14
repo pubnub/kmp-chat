@@ -843,7 +843,9 @@ type ChatConfig = {
     };
     authKey?: string;
     syncMutedUsers?: boolean;
+    metadataStorage?: MetadataStorage;
 };
+type MetadataStorage = "appContext" | "dataSync";
 type ChatConstructor = Partial<ChatConfig> & PubNub.PubNubConfiguration;
 declare class Chat {
     readonly sdk: PubNub;
@@ -1118,7 +1120,7 @@ declare const INTERNAL_ADMIN_CHANNEL = "PUBNUB_INTERNAL_ADMIN_CHANNEL";
 declare const ERROR_LOGGER_KEY_PREFIX = "PUBNUB_INTERNAL_ERROR_LOGGER";
 declare const CryptoModule: typeof PubNub.CryptoModule;
 export {
-    ChatConfig, Chat, ChannelFields, Channel, ChannelGroup,
+    ChatConfig, MetadataStorage, Chat, ChannelFields, Channel, ChannelGroup,
     ConnectionStatusCategory, ConnectionStatus,
     UserFields, User,
     MessageFields, Message,
