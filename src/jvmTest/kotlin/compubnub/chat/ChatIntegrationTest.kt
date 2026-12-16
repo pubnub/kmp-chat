@@ -15,6 +15,7 @@ import com.pubnub.chat.Chat
 import com.pubnub.chat.config.ChatConfiguration
 import com.pubnub.chat.config.CustomPayloads
 import com.pubnub.chat.config.LogLevel
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.init
 import com.pubnub.chat.internal.ChatImpl
 import com.pubnub.chat.types.EventContent
@@ -37,7 +38,7 @@ class ChatIntegrationTest : BaseIntegrationTest() {
     @Test
     fun canInitializeChatWithLogLevel() {
         val countDownLatch = CountDownLatch(1)
-        val chatConfig = ChatConfiguration(logLevel = LogLevel.VERBOSE)
+        val chatConfig = ChatConfiguration(logLevel = LogLevel.VERBOSE, metadataStorage = MetadataStorage.APP_CONTEXT)
         val pnConfiguration =
             PNConfiguration.builder(userId = UserId("myUserId"), subscribeKey = Keys.subKey) {
                 logVerbosity = PNLogVerbosity.BODY
@@ -56,7 +57,7 @@ class ChatIntegrationTest : BaseIntegrationTest() {
 
     @Test
     fun shouldThrowException_when_initializingChatWithoutSecretKeyAndWithPamEnabled_and_noToken() {
-        val chatConfig = ChatConfiguration(logLevel = LogLevel.VERBOSE)
+        val chatConfig = ChatConfiguration(logLevel = LogLevel.VERBOSE, metadataStorage = MetadataStorage.APP_CONTEXT)
         val pnConfiguration =
             PNConfiguration.builder(userId = UserId("myUserId"), subscribeKey = Keys.pamSubKey).build()
         var capturedException: Exception? = null
@@ -84,7 +85,7 @@ class ChatIntegrationTest : BaseIntegrationTest() {
         val initLatchChatServer = CountDownLatch(1)
         val initLatchChatClient = CountDownLatch(1)
         val chatClientUserId = randomString()
-        val chatConfig = ChatConfiguration(logLevel = LogLevel.VERBOSE)
+        val chatConfig = ChatConfiguration(logLevel = LogLevel.VERBOSE, metadataStorage = MetadataStorage.APP_CONTEXT)
         var chatPamServer: Chat? = null
         Chat.init(chatConfig, configPamServer).async { result: Result<Chat> ->
             result.onSuccess { chat: Chat ->
@@ -121,7 +122,11 @@ class ChatIntegrationTest : BaseIntegrationTest() {
 
     @Test
     fun test_storeUserActivityInterval_and_storeUserActivityTimestamps() = runTest {
-        val chatConfig = ChatConfiguration(storeUserActivityInterval = 100.seconds, storeUserActivityTimestamps = true)
+        val chatConfig = ChatConfiguration(
+            storeUserActivityInterval = 100.seconds,
+            storeUserActivityTimestamps = true,
+            metadataStorage = MetadataStorage.APP_CONTEXT,
+        )
 
         val chat: Chat = Chat.init(chatConfig, config).await()
         val user = chat.getUser(chat.currentUser.id).await()
@@ -132,7 +137,7 @@ class ChatIntegrationTest : BaseIntegrationTest() {
     @Test
     fun shouldReceiveExceptionWhenInitializingChatWithoutValidTokenWhenPamEnabled() = runTest {
         val exception: PubNubException = assertFailsWith<PubNubException> {
-            Chat.init(ChatConfiguration(), configPamClient).await()
+            Chat.init(ChatConfiguration(metadataStorage = MetadataStorage.APP_CONTEXT), configPamClient).await()
         }
 
         assertEquals(403, exception.statusCode)
@@ -142,7 +147,7 @@ class ChatIntegrationTest : BaseIntegrationTest() {
     fun canInitializeChatWhenPamEnableAndTokenSet() = runTest {
         val clientUserId = randomString()
 
-        val serverChat = Chat.init(ChatConfiguration(), configPamServer).await()
+        val serverChat = Chat.init(ChatConfiguration(metadataStorage = MetadataStorage.APP_CONTEXT), configPamServer).await()
         val token = serverChat.pubNub.grantToken(
             ttl = 1,
             channels = listOf(
@@ -169,7 +174,7 @@ class ChatIntegrationTest : BaseIntegrationTest() {
             authToken = token
         }.build()
 
-        val clientChat = Chat.init(ChatConfiguration(), configPamClient).await()
+        val clientChat = Chat.init(ChatConfiguration(metadataStorage = MetadataStorage.APP_CONTEXT), configPamClient).await()
 
         assertEquals(clientUserId, clientChat.currentUser.id)
         assertEquals(clientChat.pubNub.getToken(), token)
@@ -217,7 +222,11 @@ class ChatIntegrationTest : BaseIntegrationTest() {
             // Override the default Chat SDK action type for deleting a message ("deleted") with your own name
             deleteMessageActionName = "removed"
         )
-        val chatConfig = ChatConfiguration(logLevel = LogLevel.OFF, customPayloads = customPayloads)
+        val chatConfig = ChatConfiguration(
+            logLevel = LogLevel.OFF,
+            customPayloads = customPayloads,
+            metadataStorage = MetadataStorage.APP_CONTEXT,
+        )
         val builder = PNConfiguration.builder(userId = UserId("myUserId"), subscribeKey = "mySubscribekey") {
             publishKey = "myPublishKey"
         }
@@ -233,7 +242,7 @@ class ChatIntegrationTest : BaseIntegrationTest() {
 
     @Test
     fun shouldReturnExpectedUnreadMessagesCounts() = runTest {
-        val chat = ChatImpl(ChatConfiguration(), pubnub).initialize().await()
+        val chat = ChatImpl(ChatConfiguration(metadataStorage = MetadataStorage.APP_CONTEXT), pubnub).initialize().await()
         val channel = chat.createPublicConversation().await()
         val channel2 = chat.createPublicConversation().await()
 

@@ -5,6 +5,7 @@ import com.pubnub.api.asString
 import com.pubnub.chat.Message
 import com.pubnub.chat.config.ChatConfiguration
 import com.pubnub.chat.config.CustomPayloads
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.internal.ChatImpl
 import com.pubnub.chat.types.EventContent
 import com.pubnub.chat.types.File
@@ -22,6 +23,7 @@ class ChatConfigurationIntegrationTest : BaseChatIntegrationTest() {
     fun custom_payloads_send_receive_msgs() = runTest {
         val chat = ChatImpl(
             ChatConfiguration(
+                metadataStorage = MetadataStorage.APP_CONTEXT,
                 customPayloads = CustomPayloads(
                     getMessagePublishBody = { content, _, _ ->
                         mapOf(
@@ -72,6 +74,7 @@ class ChatConfigurationIntegrationTest : BaseChatIntegrationTest() {
     fun custom_payloads_send_receive_msgs_single_channel() = runTest {
         val chat = ChatImpl(
             ChatConfiguration(
+                metadataStorage = MetadataStorage.APP_CONTEXT,
                 customPayloads = CustomPayloads(
                     getMessagePublishBody = { content, channelId, default ->
                         if (channelId == channel01.id) {

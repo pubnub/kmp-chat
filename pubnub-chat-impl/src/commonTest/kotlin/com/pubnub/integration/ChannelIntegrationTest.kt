@@ -8,6 +8,7 @@ import com.pubnub.chat.Event
 import com.pubnub.chat.Message
 import com.pubnub.chat.config.ChatConfiguration
 import com.pubnub.chat.config.EmitReadReceiptEvents
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.internal.ChatImpl
 import com.pubnub.chat.internal.INTERNAL_MODERATION_PREFIX
 import com.pubnub.chat.internal.PINNED_MESSAGE_TIMETOKEN
@@ -408,7 +409,10 @@ class ChannelIntegrationTest : BaseChatIntegrationTest() {
 
     @Test
     fun onReadReceiptReceived_notTriggeredWhenDisabledInConfig() = runTest(timeout = 15.seconds) {
-        val chatNoReceiptConfiguration = ChatConfiguration(emitReadReceiptEvents = EmitReadReceiptEvents(direct = false))
+        val chatNoReceiptConfiguration = ChatConfiguration(
+            emitReadReceiptEvents = EmitReadReceiptEvents(direct = false),
+            metadataStorage = MetadataStorage.APP_CONTEXT,
+        )
         val chatNoReceipts = createChat { ChatImpl(chatNoReceiptConfiguration, pubnub) }
         val user = chatNoReceipts.createUser(UserImpl(chatNoReceipts, randomString())).await()
         val channel = chatNoReceipts.createDirectConversation(user).await().channel
