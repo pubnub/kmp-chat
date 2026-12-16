@@ -340,23 +340,18 @@ class ChatImpl(
             return log.logErrorAndReturnException(ID_IS_REQUIRED).asFuture()
         }
 
-        return getUser(id).thenAsync { user ->
-            if (user != null) {
-                metadataRepository.patchUser(
-                    chat = this,
-                    id = id,
-                    name = name,
-                    externalId = externalId,
-                    profileUrl = profileUrl,
-                    email = email,
-                    custom = custom,
-                    type = type,
-                    status = status
-                ).wrapUserWriteError()
-            } else {
-                log.pnError(USER_NOT_EXIST)
-            }
-        }
+        val values = User.UpdatableValues(
+            name = name,
+            externalId = externalId,
+            profileUrl = profileUrl,
+            email = email,
+            custom = custom,
+            status = status,
+            type = type,
+        )
+        return metadataRepository.updateUser(chat = this, id = id, values = values, ifMatchesEtag = null)
+            .wrapUserWriteError()
+            .thenAsync { user -> user?.asFuture() ?: log.pnError(USER_NOT_EXIST) }
     }
 
     override fun deleteUser(id: String): PNFuture<Unit> {
@@ -1265,7 +1260,7 @@ class ChatImpl(
         }
     }
 
-    private fun PNFuture<User>.wrapUserWriteError(): PNFuture<User> = catch { exception ->
+    private fun <T> PNFuture<T>.wrapUserWriteError(): PNFuture<T> = catch { exception ->
         Result.failure(PubNubException(FAILED_TO_CREATE_UPDATE_USER_DATA, exception))
     }
 

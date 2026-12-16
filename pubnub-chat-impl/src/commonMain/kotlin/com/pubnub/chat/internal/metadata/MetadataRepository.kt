@@ -46,19 +46,18 @@ interface MetadataRepository {
         status: String?,
     ): PNFuture<User>
 
-    fun patchUser(
+    /**
+     * Updates the non-null [values] of an existing user and never creates one.
+     *
+     * Completes with `null` when the user does not exist. When [ifMatchesEtag] is set, the write fails with
+     * HTTP 412 if the stored user has a different eTag.
+     */
+    fun updateUser(
         chat: ChatInternal,
         id: String,
-        name: String?,
-        externalId: String?,
-        profileUrl: String?,
-        email: String?,
-        custom: CustomObject?,
-        type: String?,
-        status: String?,
-    ): PNFuture<User>
-
-    fun updateUser(chat: ChatInternal, user: User, values: User.UpdatableValues): PNFuture<User>
+        values: User.UpdatableValues,
+        ifMatchesEtag: String?,
+    ): PNFuture<User?>
 
     fun removeUser(userId: String): PNFuture<Unit>
 

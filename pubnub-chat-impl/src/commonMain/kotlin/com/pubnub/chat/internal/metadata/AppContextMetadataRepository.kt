@@ -110,17 +110,47 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         status: String?,
     ): PNFuture<User> = setUser(chat, id, name, externalId, profileUrl, email, custom, type, status)
 
-    override fun patchUser(
+    override fun updateUser(
         chat: ChatInternal,
         id: String,
-        name: String?,
-        externalId: String?,
-        profileUrl: String?,
-        email: String?,
-        custom: CustomObject?,
-        type: String?,
-        status: String?,
-    ): PNFuture<User> = setUser(chat, id, name, externalId, profileUrl, email, custom, type, status)
+        values: User.UpdatableValues,
+        ifMatchesEtag: String?,
+    ): PNFuture<User?> {
+        // setUUIDMetadata is an upsert, so an unconditional write must first check that the user exists.
+        // A conditional write needs no pre-read: it cannot match the eTag of a user that does not exist.
+        if (ifMatchesEtag != null) {
+            return setUserValues(chat, id, values, ifMatchesEtag)
+        }
+        return getUser(chat, id).thenAsync { user ->
+            if (user == null) {
+                null.asFuture()
+            } else {
+                setUserValues(chat, id, values, ifMatchesEtag = null)
+            }
+        }
+    }
+
+    private fun setUserValues(
+        chat: ChatInternal,
+        id: String,
+        values: User.UpdatableValues,
+        ifMatchesEtag: String?,
+    ): PNFuture<User?> {
+        return pubNub.setUUIDMetadata(
+            uuid = id,
+            name = values.name,
+            externalId = values.externalId,
+            profileUrl = values.profileUrl,
+            email = values.email,
+            custom = values.custom,
+            includeCustom = true,
+            type = values.type,
+            status = values.status,
+            ifMatchesEtag = ifMatchesEtag
+        ).then { pnUUIDMetadataResult ->
+            UserImpl.fromDTO(chat, pnUUIDMetadataResult.data)
+        }
+    }
 
     private fun setUser(
         chat: ChatInternal,
@@ -143,23 +173,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
             includeCustom = true,
             type = type,
             status = status
-        ).then { pnUUIDMetadataResult ->
-            UserImpl.fromDTO(chat, pnUUIDMetadataResult.data)
-        }
-    }
-
-    override fun updateUser(chat: ChatInternal, user: User, values: User.UpdatableValues): PNFuture<User> {
-        return pubNub.setUUIDMetadata(
-            uuid = user.id,
-            name = values.name,
-            externalId = values.externalId,
-            profileUrl = values.profileUrl,
-            email = values.email,
-            custom = values.custom,
-            includeCustom = true,
-            type = values.type,
-            status = values.status,
-            ifMatchesEtag = user.eTag
         ).then { pnUUIDMetadataResult ->
             UserImpl.fromDTO(chat, pnUUIDMetadataResult.data)
         }

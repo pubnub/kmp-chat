@@ -92,44 +92,28 @@ internal class DataSyncMetadataRepository(private val pubNub: PubNub) : Metadata
         ).then { result -> result.data.toUser(chat) }
     }
 
-    override fun patchUser(
+    override fun updateUser(
         chat: ChatInternal,
         id: String,
-        name: String?,
-        externalId: String?,
-        profileUrl: String?,
-        email: String?,
-        custom: CustomObject?,
-        type: String?,
-        status: String?,
-    ): PNFuture<User> {
-        return patch(
-            chat = chat,
-            id = id,
-            fields = DataSyncUserFields(name, externalId, profileUrl, email, custom, type, status),
-            ifMatch = null
-        )
-    }
+        values: User.UpdatableValues,
+        ifMatchesEtag: String?,
+    ): PNFuture<User?> {
+        val operations = values.toDataSyncUserFields().toPatchOperations()
 
-    override fun updateUser(chat: ChatInternal, user: User, values: User.UpdatableValues): PNFuture<User> {
-        return patch(chat, user.id, values.toDataSyncUserFields(), ifMatch = user.eTag)
+        if (operations.isEmpty()) {
+            return getUser(chat, id)
+        }
+
+        // DataSync patch is not an upsert: a missing user fails with 404, so no existence pre-read is needed.
+        return pubNub.dataSync.updateUser(userId = id, operations = operations, ifMatch = ifMatchesEtag)
+            .then<_, User?> { result -> result.data.toUser(chat) }
+            .nullOn404()
     }
 
     override fun removeUser(userId: String): PNFuture<Unit> =
         pubNub.dataSync.removeUser(userId)
             .then { }.nullOn404()
             .then { }
-
-    private fun patch(chat: ChatInternal, id: String, fields: DataSyncUserFields, ifMatch: String?): PNFuture<User> {
-        val operations = fields.toPatchOperations()
-
-        if (operations.isEmpty()) {
-            return pubNub.dataSync.getUser(id).then { result -> result.data.toUser(chat) }
-        }
-
-        return pubNub.dataSync.updateUser(userId = id, operations = operations, ifMatch = ifMatch)
-            .then { result -> result.data.toUser(chat) }
-    }
 
     override fun getMutedUsers(mutedUsersStorageId: String): PNFuture<Set<String>> {
         TODO("Not yet implemented")

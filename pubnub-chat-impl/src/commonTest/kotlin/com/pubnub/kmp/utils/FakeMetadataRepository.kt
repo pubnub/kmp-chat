@@ -91,19 +91,12 @@ internal class FakeMetadataRepository : MetadataRepository {
         status: String?,
     ): PNFuture<User> = notUsed()
 
-    override fun patchUser(
+    override fun updateUser(
         chat: ChatInternal,
         id: String,
-        name: String?,
-        externalId: String?,
-        profileUrl: String?,
-        email: String?,
-        custom: CustomObject?,
-        type: String?,
-        status: String?,
-    ): PNFuture<User> = notUsed()
-
-    override fun updateUser(chat: ChatInternal, user: User, values: User.UpdatableValues): PNFuture<User> = notUsed()
+        values: User.UpdatableValues,
+        ifMatchesEtag: String?,
+    ): PNFuture<User?> = notUsed()
 
     override fun removeUser(userId: String): PNFuture<Unit> = notUsed()
 
