@@ -5,9 +5,13 @@ import com.pubnub.api.PubNubException
 import com.pubnub.api.models.consumer.history.PNFetchMessageItem
 import com.pubnub.api.models.consumer.history.PNFetchMessagesResult
 import com.pubnub.api.v2.callbacks.Result
+import com.pubnub.api.v2.subscriptions.Subscription
 import com.pubnub.chat.internal.HTTP_ERROR_404
 import com.pubnub.kmp.PNFuture
 import com.pubnub.kmp.catch
+import com.pubnub.kmp.remember
+import com.pubnub.kmp.then
+import kotlinx.atomicfu.atomic
 
 internal expect fun urlDecode(encoded: String): String
 
@@ -53,5 +57,28 @@ internal fun <T> PNFuture<T>.nullOn404() = catch {
         Result.success(null)
     } else {
         Result.failure(it)
+    }
+}
+
+internal fun <T> PNFuture<T>.subscribeToPresence(
+    onSnapshot: (T) -> Unit,
+    subscribe: () -> Subscription
+): AutoCloseable {
+    val closed = atomic(false)
+    val pending = then { snapshot ->
+        if (!closed.value) {
+            onSnapshot(snapshot)
+        }
+        if (closed.value) {
+            null
+        } else {
+            subscribe()
+        }
+    }.remember()
+
+    return AutoCloseable {
+        if (!closed.getAndSet(true)) {
+            pending.async { result -> result.onSuccess { it?.close() } }
+        }
     }
 }
