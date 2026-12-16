@@ -849,6 +849,11 @@ declare class Chat {
     readonly sdk: PubNub;
     readonly config: ChatConfig;
     private user;
+    /**
+     * Initialize Chat with your keyset and user ID. By default, the JS client does not send
+     * periodic Presence heartbeats. On a keyset without implicit heartbeats, set a positive
+     * `heartbeatInterval` or configure `presenceTimeout` to keep idle subscribers present.
+     */
     static init(params: ChatConstructor): Promise<Chat>;
     /** @deprecated Use channel.emitCustomEvent() for custom events. */
     emitEvent(event: EmitEventParams): Promise<Signal.SignalResponse>;
@@ -1002,7 +1007,8 @@ declare class Chat {
     addConnectionStatusListener(callback: (status: ConnectionStatus) => void): () => void;
 
     /**
-     * Reconnect all subscriptions
+     * Start reconnecting subscriptions. Use `addConnectionStatusListener` to wait for
+     * `PN_CONNECTION_ONLINE`. Reconnecting does not guarantee replay of missed messages.
      */
     reconnectSubscriptions(): Promise<void>;
 
@@ -1021,6 +1027,8 @@ declare class Chat {
 
     /**
      * Clears resources of Chat instance and related PubNub SDK instance.
+     * Call this when you finish using Chat. An abrupt disconnect may leave a user listed
+     * until the Presence timeout expires.
      */
     destroy(): void;
 }
