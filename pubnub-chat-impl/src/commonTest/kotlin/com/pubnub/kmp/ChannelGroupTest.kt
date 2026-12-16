@@ -3,10 +3,15 @@ package com.pubnub.kmp
 import com.pubnub.api.PubNub
 import com.pubnub.api.UserId
 import com.pubnub.api.endpoints.channel_groups.AllChannelsChannelGroup
+import com.pubnub.api.endpoints.presence.HereNow
 import com.pubnub.api.models.consumer.channel_group.PNChannelGroupsAllChannelsResult
+import com.pubnub.api.models.consumer.presence.PNHereNowResult
 import com.pubnub.api.v2.callbacks.Consumer
 import com.pubnub.api.v2.callbacks.Result
 import com.pubnub.api.v2.createPNConfiguration
+import com.pubnub.api.v2.entities.ChannelGroup
+import com.pubnub.api.v2.subscriptions.Subscription
+import com.pubnub.api.v2.subscriptions.SubscriptionOptions
 import com.pubnub.chat.config.ChatConfiguration
 import com.pubnub.chat.internal.ChatInternal
 import com.pubnub.chat.internal.channel.ChannelImpl
@@ -22,6 +27,7 @@ import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify
+import dev.mokkery.verify.VerifyMode.Companion.exactly
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -52,6 +58,28 @@ class ChannelGroupTest : BaseTest() {
             id = channelGroupId,
             chat = chat
         )
+    }
+
+    @Test
+    fun onPresenceChangedClosesItsSubscriptionOnce() {
+        val hereNow = mock<HereNow>()
+        val group = mock<ChannelGroup>()
+        val subscription = mock<Subscription>(MockMode.autofill)
+        every { pubNub.hereNow(channelGroups = listOf(channelGroupId)) } returns hereNow
+        every { hereNow.async(any()) } calls { (callback: Consumer<Result<PNHereNowResult>>) ->
+            callback.accept(Result.success(PNHereNowResult(0, 0, mutableMapOf())))
+        }
+        every { pubNub.channelGroup(channelGroupId) } returns group
+        every { group.subscription(SubscriptionOptions.receivePresenceEvents()) } returns subscription
+
+        val listener = objectUnderTest.onPresenceChanged {}
+        verify(exactly(1)) { subscription.subscribe(any()) }
+        verify(exactly(0)) { subscription.close() }
+
+        listener.close()
+        listener.close()
+
+        verify(exactly(1)) { subscription.close() }
     }
 
     @Test

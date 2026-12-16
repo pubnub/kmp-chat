@@ -35,6 +35,8 @@ import com.pubnub.api.utils.PatchValue
 import com.pubnub.api.v2.callbacks.Consumer
 import com.pubnub.api.v2.callbacks.Result
 import com.pubnub.api.v2.createPNConfiguration
+import com.pubnub.api.v2.subscriptions.Subscription
+import com.pubnub.api.v2.subscriptions.SubscriptionOptions
 import com.pubnub.chat.Channel
 import com.pubnub.chat.Message
 import com.pubnub.chat.config.ChatConfiguration
@@ -436,6 +438,42 @@ class ChannelTest : BaseTest() {
         }
 
         verify { chat.whoIsPresent(channelId, 1000, null) }
+    }
+
+    @Test
+    fun onPresenceChangedClosesItsSubscriptionOnce() {
+        val channel = mock<com.pubnub.api.v2.entities.Channel>()
+        val subscription = mock<Subscription>(MockMode.autofill)
+        every { chat.whoIsPresent(channelId, 1000, null) } returns listOf("user").asFuture()
+        every { pubNub.channel(channelId) } returns channel
+        every { channel.subscription(SubscriptionOptions.receivePresenceEvents()) } returns subscription
+
+        val snapshots = mutableListOf<Collection<String>>()
+        val listener = objectUnderTest.onPresenceChanged { snapshots.add(it) }
+        assertEquals(listOf("user"), snapshots.single().toList())
+        verify(exactly(1)) { subscription.subscribe(any()) }
+        verify(exactly(0)) { subscription.close() }
+
+        listener.close()
+        listener.close()
+
+        verify(exactly(1)) { subscription.close() }
+    }
+
+    @Test
+    fun closingBeforeInitialPresenceSkipsCallbackAndSubscription() {
+        lateinit var complete: Consumer<Result<Collection<String>>>
+        val pending = PNFuture<Collection<String>> { complete = it }
+        every { chat.whoIsPresent(channelId, 1000, null) } returns pending
+        var notifications = 0
+
+        val listener = objectUnderTest.onPresenceChanged { notifications++ }
+        listener.close()
+        listener.close()
+        complete.accept(Result.success(listOf("user")))
+
+        assertEquals(0, notifications)
+        verify(exactly(0)) { pubNub.channel(channelId) }
     }
 
     @Test

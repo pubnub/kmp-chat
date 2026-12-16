@@ -66,6 +66,7 @@ import com.pubnub.chat.internal.util.channelsUrlDecoded
 import com.pubnub.chat.internal.util.escapeAppContextFilterValue
 import com.pubnub.chat.internal.util.logErrorAndReturnException
 import com.pubnub.chat.internal.util.pnError
+import com.pubnub.chat.internal.util.subscribeToPresence
 import com.pubnub.chat.internal.utils.ExponentialRateLimiter
 import com.pubnub.chat.internal.uuidFilterString
 import com.pubnub.chat.listenForEvents
@@ -878,11 +879,10 @@ abstract class BaseChannel<C : Channel, M : Message>(
 
     override fun onPresenceChanged(callback: (userIds: Collection<String>) -> Unit): AutoCloseable {
         val ids = mutableSetOf<String>()
-        // todo what to do
-        val future = whoIsPresent().then {
+        return whoIsPresent().subscribeToPresence({
             ids.addAll(it)
             callback(ids.toSet())
-        }.then {
+        }) {
             chat.pubNub.channel(id).subscription(SubscriptionOptions.receivePresenceEvents()).also { subscription ->
                 subscription.addListener(
                     createEventListener(
@@ -907,10 +907,6 @@ abstract class BaseChannel<C : Channel, M : Message>(
                 )
                 subscription.subscribe()
             }
-        }.remember()
-
-        return AutoCloseable {
-            future.then { it.close() }
         }
     }
 
