@@ -31,6 +31,19 @@ Explore these documentation sections for details:
 
 Also, add [typing indicators](https://www.pubnub.com/docs/chat/chat-sdk/build/features/typing-indicator), [push notifications](https://www.pubnub.com/docs/chat/chat-sdk/build/features/push-notifications), and more.
 
+## Presence and connection lifecycle
+
+An idle subscriber can still receive messages after disappearing from the online list.
+By default, `Chat.init()` sends no periodic Presence heartbeats. If your keyset does not
+count subscribe requests as heartbeats, configure a positive `heartbeatInterval` or set
+`presenceTimeout` so the SDK calculates an interval. For example, `presenceTimeout: 60`
+sets a 29-second heartbeat interval. Choose a timeout for your application: shorter
+intervals send more requests. See [JavaScript configuration](https://www.pubnub.com/docs/sdks/javascript/api-reference/configuration).
+
+- **Switching rooms:** Call the stop functions returned by `onMessageReceived()` and `onPresenceChanged()` for the old room.
+- **Resuming:** Register a [connection status listener](https://www.pubnub.com/docs/chat/chat-sdk/build/features/connection-management) before calling `reconnectSubscriptions()`. Wait for `PN_CONNECTION_ONLINE` rather than treating promise resolution as proof of connectivity. If you need to recover missed messages, reconcile with channel history when Message Persistence is enabled.
+- **Ending a session:** Call `chat.destroy()` while the client can still send requests. A closed tab or broken connection may prevent a leave request from reaching the service. Handle Presence timeouts as well as leave events.
+
 ## Samples
 
 Test our TypeScript sample chat apps created in various JavaScript frameworks:
