@@ -44,11 +44,19 @@ internal class DataSyncUserFields(
         type?.let { PAYLOAD_TYPE to it },
     )
 
+    val hasPayloadFields: Boolean get() = payloadEntries().isNotEmpty()
+
     fun toPayload(): Map<String, Any> = payloadEntries().toMap()
 
     fun toPatchOperations(): List<PNJsonPatchOperation> =
         payloadEntries().map { (field, value) -> PNJsonPatchOperation(op = OP_ADD, path = "/payload/$field", value = value) } +
-            listOfNotNull(status?.let { PNJsonPatchOperation(op = OP_ADD, path = "/status", value = it) })
+            statusOperation()
+
+    fun toWholePayloadPatchOperations(): List<PNJsonPatchOperation> =
+        listOf(PNJsonPatchOperation(op = OP_ADD, path = "/payload", value = toPayload())) + statusOperation()
+
+    private fun statusOperation(): List<PNJsonPatchOperation> =
+        listOfNotNull(status?.let { PNJsonPatchOperation(op = OP_ADD, path = "/status", value = it) })
 }
 
 internal fun User.UpdatableValues.toDataSyncUserFields() = DataSyncUserFields(

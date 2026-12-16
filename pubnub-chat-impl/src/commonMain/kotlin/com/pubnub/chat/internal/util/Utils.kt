@@ -48,6 +48,23 @@ internal fun escapeAppContextFilterValue(value: String): String =
         .replace("\\", "\\\\")
         .replace("'", "\\'")
 
+/**
+ * Like [catch], but recovers from a failure with another future, e.g. a retry request.
+ */
+internal fun <T> PNFuture<T>.catchAsync(action: (Exception) -> PNFuture<T>): PNFuture<T> = PNFuture { callback ->
+    async { result: Result<T> ->
+        result.onSuccess {
+            callback.accept(result)
+        }.onFailure {
+            try {
+                action(it).async(callback)
+            } catch (e: Exception) {
+                callback.accept(Result.failure(e))
+            }
+        }
+    }
+}
+
 internal fun <T> PNFuture<T>.nullOn404() = catch {
     if (it is PubNubException && it.statusCode == HTTP_ERROR_404) {
         Result.success(null)

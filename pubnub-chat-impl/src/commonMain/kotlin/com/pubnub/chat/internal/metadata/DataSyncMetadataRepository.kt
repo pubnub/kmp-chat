@@ -2,18 +2,22 @@ package com.pubnub.chat.internal.metadata
 
 import com.pubnub.api.PubNub
 import com.pubnub.api.PubNubException
+import com.pubnub.api.models.consumer.datasync.user.PNDataSyncUser
 import com.pubnub.api.models.consumer.objects.PNKey
 import com.pubnub.api.models.consumer.objects.PNMemberKey
 import com.pubnub.api.models.consumer.objects.PNMembershipKey
 import com.pubnub.api.models.consumer.objects.PNPage
 import com.pubnub.api.models.consumer.objects.PNSortKey
+import com.pubnub.api.v2.callbacks.Result
 import com.pubnub.chat.Channel
 import com.pubnub.chat.Membership
 import com.pubnub.chat.Message
 import com.pubnub.chat.ThreadChannel
 import com.pubnub.chat.User
 import com.pubnub.chat.internal.ChatInternal
+import com.pubnub.chat.internal.HTTP_ERROR_400
 import com.pubnub.chat.internal.error.PubNubErrorMessage.PREVIOUS_PAGE_NOT_SUPPORTED
+import com.pubnub.chat.internal.util.catchAsync
 import com.pubnub.chat.internal.util.nullOn404
 import com.pubnub.chat.membership.MembersResponse
 import com.pubnub.chat.membership.MembershipsResponse
@@ -25,6 +29,7 @@ import com.pubnub.kmp.CustomObject
 import com.pubnub.kmp.PNFuture
 import com.pubnub.kmp.asFuture
 import com.pubnub.kmp.then
+import com.pubnub.kmp.thenAsync
 
 /**
  * [MetadataRepository] that keeps the metadata in DataSync.
@@ -59,7 +64,8 @@ internal class DataSyncMetadataRepository(private val pubNub: PubNub) : Metadata
                 users = users,
                 next = result.next.cursor?.takeIf { result.next.hasNext }?.let { PNPage.PNNext(it) },
                 prev = null,
-                total = users.size,
+                // DataSync does not return a total count; see GetUsersResponse.total.
+                total = 0,
             )
         }
     }
@@ -98,17 +104,44 @@ internal class DataSyncMetadataRepository(private val pubNub: PubNub) : Metadata
         values: User.UpdatableValues,
         ifMatchesEtag: String?,
     ): PNFuture<User?> {
-        val operations = values.toDataSyncUserFields().toPatchOperations()
+        val fields = values.toDataSyncUserFields()
+        val operations = fields.toPatchOperations()
 
         if (operations.isEmpty()) {
             return getUser(chat, id)
         }
 
-        // DataSync patch is not an upsert: a missing user fails with 404, so no existence pre-read is needed.
         return pubNub.dataSync.updateUser(userId = id, operations = operations, ifMatch = ifMatchesEtag)
-            .then<_, User?> { result -> result.data.toUser(chat) }
+            .then { result -> result.data }
+            .catchAsync { error ->
+                if (error is PubNubException && error.statusCode == HTTP_ERROR_400 && fields.hasPayloadFields) {
+                    addPayloadIfMissing(id, fields, ifMatchesEtag, error)
+                } else {
+                    Result.failure<PNDataSyncUser>(error).asFuture()
+                }
+            }
+            .then<_, User?> { user -> user.toUser(chat) }
             .nullOn404()
     }
+
+    private fun addPayloadIfMissing(
+        id: String,
+        fields: DataSyncUserFields,
+        ifMatchesEtag: String?,
+        patchError: PubNubException,
+    ): PNFuture<PNDataSyncUser> =
+        pubNub.dataSync.getUser(id).thenAsync { result ->
+            val stored = result.data
+            if (stored.payload != null) {
+                patchError.asFuture()
+            } else {
+                pubNub.dataSync.updateUser(
+                    userId = id,
+                    operations = fields.toWholePayloadPatchOperations(),
+                    ifMatch = ifMatchesEtag ?: stored.eTag,
+                ).then { it.data }
+            }
+        }
 
     override fun removeUser(userId: String): PNFuture<Unit> =
         pubNub.dataSync.removeUser(userId)

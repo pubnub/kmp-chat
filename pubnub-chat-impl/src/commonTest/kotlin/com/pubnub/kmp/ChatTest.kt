@@ -78,6 +78,8 @@ import com.pubnub.chat.internal.UserImpl
 import com.pubnub.chat.internal.error.PubNubErrorMessage.FAILED_TO_RETRIEVE_WHO_IS_PRESENT_DATA
 import com.pubnub.chat.internal.error.PubNubErrorMessage.USER_NOT_EXIST
 import com.pubnub.chat.internal.message.MessageImpl
+import com.pubnub.chat.internal.metadata.AppContextMetadataRepository
+import com.pubnub.chat.internal.metadata.DataSyncMetadataRepository
 import com.pubnub.chat.internal.timer.TimerManager
 import com.pubnub.chat.internal.utils.cyrb53a
 import com.pubnub.chat.listeners.ConnectionStatus
@@ -108,6 +110,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -175,6 +178,20 @@ class ChatTest : BaseTest() {
         )
 
         return chatConfig
+    }
+
+    @Test
+    fun metadataRepositoryDefaultsToDataSync() {
+        objectUnderTest = ChatImpl(ChatConfiguration(), pubnub)
+
+        assertIs<DataSyncMetadataRepository>(objectUnderTest.metadataRepository)
+    }
+
+    @Test
+    fun metadataRepositoryIsAppContextWhenConfigured() {
+        objectUnderTest = ChatImpl(ChatConfiguration(metadataStorage = MetadataStorage.APP_CONTEXT), pubnub)
+
+        assertIs<AppContextMetadataRepository>(objectUnderTest.metadataRepository)
     }
 
     @Test

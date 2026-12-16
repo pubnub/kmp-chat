@@ -885,6 +885,11 @@ declare class Chat {
             next: string | undefined;
             prev: string | undefined;
         };
+        /**
+         * Number of users matching the query across all pages. Only available with `metadataStorage: "appContext"`.
+         * With `"dataSync"` it is always `0`, because DataSync does not return a count; use `page.next` to tell
+         * whether more pages exist.
+         */
         total: number | undefined;
     }>;
     /**

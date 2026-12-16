@@ -14,6 +14,7 @@ private val log = Logger.withTag("DefaultGetMessage")
 
 internal const val ORIGINAL_PUBLISHER = "originalPublisher"
 internal const val ORIGINAL_CHANNEL_ID = "originalChannelId"
+internal const val HTTP_ERROR_400 = 400
 internal const val HTTP_ERROR_404 = 404
 internal const val HTTP_ERROR_412 = 412
 internal const val INTERNAL_MODERATION_PREFIX = "PUBNUB_INTERNAL_MODERATION_"
