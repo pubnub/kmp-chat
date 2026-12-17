@@ -445,6 +445,21 @@ describe("Chat tests", () => {
     await Promise.all([channel1.delete(), channel2.delete(), channel3.delete()])
   }, 20000)
 
+  test("should reject init with an invalid metadataStorage instead of throwing", async () => {
+    let initResult: Promise<Chat> | undefined
+
+    expect(() => {
+      initResult = Chat.init({
+        publishKey: "demo",
+        subscribeKey: "demo",
+        userId: generateRandomString(),
+        metadataStorage: "invalid" as any,
+      })
+    }).not.toThrow()
+
+    await expect(initResult).rejects.toThrow('Unknown metadataStorage value: "invalid"')
+  })
+
   test("should destroy chat instance without throwing", async () => {
     const tempChat = await createChatInstance({ userId: generateRandomString() })
 

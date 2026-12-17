@@ -98,7 +98,61 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         }
     }
 
-    override fun setUser(
+    override fun createUser(
+        chat: ChatInternal,
+        id: String,
+        name: String?,
+        externalId: String?,
+        profileUrl: String?,
+        email: String?,
+        custom: CustomObject?,
+        type: String?,
+        status: String?,
+    ): PNFuture<User> = setUser(chat, id, name, externalId, profileUrl, email, custom, type, status)
+
+    override fun updateUser(
+        chat: ChatInternal,
+        id: String,
+        values: User.UpdatableValues,
+        ifMatchesEtag: String?,
+    ): PNFuture<User?> {
+        // setUUIDMetadata is an upsert, so an unconditional write must first check that the user exists.
+        // A conditional write needs no pre-read: it cannot match the eTag of a user that does not exist.
+        if (ifMatchesEtag != null) {
+            return setUserValues(chat, id, values, ifMatchesEtag)
+        }
+        return getUser(chat, id).thenAsync { user ->
+            if (user == null) {
+                null.asFuture()
+            } else {
+                setUserValues(chat, id, values, ifMatchesEtag = null)
+            }
+        }
+    }
+
+    private fun setUserValues(
+        chat: ChatInternal,
+        id: String,
+        values: User.UpdatableValues,
+        ifMatchesEtag: String?,
+    ): PNFuture<User?> {
+        return pubNub.setUUIDMetadata(
+            uuid = id,
+            name = values.name,
+            externalId = values.externalId,
+            profileUrl = values.profileUrl,
+            email = values.email,
+            custom = values.custom,
+            includeCustom = true,
+            type = values.type,
+            status = values.status,
+            ifMatchesEtag = ifMatchesEtag
+        ).then { pnUUIDMetadataResult ->
+            UserImpl.fromDTO(chat, pnUUIDMetadataResult.data)
+        }
+    }
+
+    private fun setUser(
         chat: ChatInternal,
         id: String,
         name: String?,
@@ -119,23 +173,6 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
             includeCustom = true,
             type = type,
             status = status
-        ).then { pnUUIDMetadataResult ->
-            UserImpl.fromDTO(chat, pnUUIDMetadataResult.data)
-        }
-    }
-
-    override fun updateUser(chat: ChatInternal, user: User, values: User.UpdatableValues): PNFuture<User> {
-        return pubNub.setUUIDMetadata(
-            uuid = user.id,
-            name = values.name,
-            externalId = values.externalId,
-            profileUrl = values.profileUrl,
-            email = values.email,
-            custom = values.custom,
-            includeCustom = true,
-            type = values.type,
-            status = values.status,
-            ifMatchesEtag = user.eTag
         ).then { pnUUIDMetadataResult ->
             UserImpl.fromDTO(chat, pnUUIDMetadataResult.data)
         }
@@ -284,7 +321,7 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         filter: String?,
         sort: Collection<PNSortKey<PNMembershipKey>>,
     ): PNFuture<MembershipsResponse> {
-        // restrictions are stored as memberships of moderation channels, hide them
+        // Restrictions are stored as memberships of moderation channels, hide them
         val internalModerationFilter = "!(channel.id LIKE '$INTERNAL_MODERATION_PREFIX*')"
         val effectiveFilter = filter?.let { "$internalModerationFilter && ($filter)" } ?: internalModerationFilter
         return pubNub.getMemberships(
@@ -502,7 +539,7 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
 
     private fun moderationChannelId(channelId: String) = "$INTERNAL_MODERATION_PREFIX$channelId"
 
-    // if "Enforce referential integrity for memberships" is enabled the moderation channel must exist in AppContext
+    // If "Enforce referential integrity for memberships" is enabled the moderation channel must exist in AppContext
     private fun ensureModerationChannelExists(moderationChannelId: String): PNFuture<Unit> {
         return pubNub.getChannelMetadata(channel = moderationChannelId, includeCustom = true).nullOn404().thenAsync { existing ->
             if (existing != null) {
@@ -519,7 +556,7 @@ internal class AppContextMetadataRepository(private val pubNub: PubNub) : Metada
         }
     }
 
-    // if "Enforce referential integrity for memberships" is enabled the restricted user must exist in AppContext
+    // If "Enforce referential integrity for memberships" is enabled the restricted user must exist in AppContext
     private fun ensureUserExists(userId: String): PNFuture<Unit> {
         return pubNub.getUUIDMetadata(uuid = userId, includeCustom = true).nullOn404().thenAsync { existing ->
             if (existing != null) {

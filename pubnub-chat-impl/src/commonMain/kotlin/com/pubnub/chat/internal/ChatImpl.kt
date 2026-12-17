@@ -40,6 +40,7 @@ import com.pubnub.chat.ThreadChannel
 import com.pubnub.chat.User
 import com.pubnub.chat.config.ChatConfiguration
 import com.pubnub.chat.config.LogLevel
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.config.PushNotificationsConfig
 import com.pubnub.chat.internal.channel.BaseChannel
 import com.pubnub.chat.internal.channel.ChannelImpl
@@ -68,6 +69,7 @@ import com.pubnub.chat.internal.error.PubNubErrorMessage.THIS_THREAD_ID_ALREADY_
 import com.pubnub.chat.internal.error.PubNubErrorMessage.USER_ID_ALREADY_EXIST
 import com.pubnub.chat.internal.error.PubNubErrorMessage.USER_NOT_EXIST
 import com.pubnub.chat.internal.metadata.AppContextMetadataRepository
+import com.pubnub.chat.internal.metadata.DataSyncMetadataRepository
 import com.pubnub.chat.internal.metadata.MembershipInput
 import com.pubnub.chat.internal.metadata.MetadataRepository
 import com.pubnub.chat.internal.mutelist.MutedUsersManagerImpl
@@ -139,8 +141,10 @@ class ChatImpl(
         UserImpl(this, pubNub.configuration.userId.value, name = pubNub.configuration.userId.value)
         private set
 
-    // the only place where the metadata repository is chosen and created
-    override val metadataRepository: MetadataRepository = AppContextMetadataRepository(pubNub)
+    override val metadataRepository: MetadataRepository = when (config.metadataStorage) {
+        MetadataStorage.APP_CONTEXT -> AppContextMetadataRepository(pubNub)
+        MetadataStorage.DATA_SYNC -> DataSyncMetadataRepository(pubNub)
+    }
 
     override val mutedUsersManager =
         MutedUsersManagerImpl(pubNub.configuration.userId.value, config.syncMutedUsers, metadataRepository)
@@ -244,7 +248,8 @@ class ChatImpl(
             if (user != null) {
                 log.pnError(USER_ID_ALREADY_EXIST)
             } else {
-                setUserMetadata(
+                metadataRepository.createUser(
+                    chat = this,
                     id = id,
                     name = name,
                     externalId = externalId,
@@ -253,7 +258,7 @@ class ChatImpl(
                     custom = custom,
                     type = type,
                     status = status
-                )
+                ).wrapUserWriteError()
             }
         }
     }
@@ -335,13 +340,18 @@ class ChatImpl(
             return log.logErrorAndReturnException(ID_IS_REQUIRED).asFuture()
         }
 
-        return getUser(id).thenAsync { user ->
-            if (user != null) {
-                setUserMetadata(id, name, externalId, profileUrl, email, custom, type, status)
-            } else {
-                log.pnError(USER_NOT_EXIST)
-            }
-        }
+        val values = User.UpdatableValues(
+            name = name,
+            externalId = externalId,
+            profileUrl = profileUrl,
+            email = email,
+            custom = custom,
+            status = status,
+            type = type,
+        )
+        return metadataRepository.updateUser(chat = this, id = id, values = values, ifMatchesEtag = null)
+            .wrapUserWriteError()
+            .thenAsync { user -> user?.asFuture() ?: log.pnError(USER_NOT_EXIST) }
     }
 
     override fun deleteUser(id: String): PNFuture<Unit> {
@@ -1250,29 +1260,8 @@ class ChatImpl(
         }
     }
 
-    private fun setUserMetadata(
-        id: String,
-        name: String?,
-        externalId: String?,
-        profileUrl: String?,
-        email: String?,
-        custom: CustomObject?,
-        type: String? = null,
-        status: String? = null,
-    ): PNFuture<User> {
-        return metadataRepository.setUser(
-            chat = this,
-            id = id,
-            name = name,
-            externalId = externalId,
-            profileUrl = profileUrl,
-            email = email,
-            custom = custom,
-            type = type,
-            status = status
-        ).catch { exception ->
-            Result.failure(PubNubException(FAILED_TO_CREATE_UPDATE_USER_DATA, exception))
-        }
+    private fun <T> PNFuture<T>.wrapUserWriteError(): PNFuture<T> = catch { exception ->
+        Result.failure(PubNubException(FAILED_TO_CREATE_UPDATE_USER_DATA, exception))
     }
 
     companion object {

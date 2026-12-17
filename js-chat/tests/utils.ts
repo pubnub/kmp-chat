@@ -80,6 +80,7 @@ const createChat = async (
     publishKey,
     subscribeKey,
     userId,
+    metadataStorage: "appContext",
     ...config,
   };
 

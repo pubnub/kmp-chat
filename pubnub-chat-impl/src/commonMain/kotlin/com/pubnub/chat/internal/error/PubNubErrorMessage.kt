@@ -12,6 +12,7 @@ internal object PubNubErrorMessage {
     internal const val FAILED_TO_RETRIEVE_CHANNEL_DATA = "Failed to retrieve channel data."
     internal const val FAILED_TO_RETRIEVE_GET_MEMBERSHIP_DATA = "Failed to retrieve getMembership data."
     internal const val FAILED_TO_GET_USERS = "Failed to get users."
+    internal const val PREVIOUS_PAGE_NOT_SUPPORTED = "Previous page navigation is not supported with DataSync."
     internal const val FAILED_TO_GET_CHANNELS = "Failed to get channels."
     internal const val FAILED_TO_FORWARD_MESSAGE = "Failed to forward message."
     internal const val CANNOT_FORWARD_MESSAGE_TO_THE_SAME_CHANNEL =

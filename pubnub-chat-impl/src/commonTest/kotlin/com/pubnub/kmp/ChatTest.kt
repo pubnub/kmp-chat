@@ -69,13 +69,17 @@ import com.pubnub.chat.Channel
 import com.pubnub.chat.Message
 import com.pubnub.chat.User
 import com.pubnub.chat.config.ChatConfiguration
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.config.PushNotificationsConfig
 import com.pubnub.chat.internal.ChatImpl
 import com.pubnub.chat.internal.ChatInternal
 import com.pubnub.chat.internal.INTERNAL_USER_MODERATION_CHANNEL_PREFIX
 import com.pubnub.chat.internal.UserImpl
 import com.pubnub.chat.internal.error.PubNubErrorMessage.FAILED_TO_RETRIEVE_WHO_IS_PRESENT_DATA
+import com.pubnub.chat.internal.error.PubNubErrorMessage.USER_NOT_EXIST
 import com.pubnub.chat.internal.message.MessageImpl
+import com.pubnub.chat.internal.metadata.AppContextMetadataRepository
+import com.pubnub.chat.internal.metadata.DataSyncMetadataRepository
 import com.pubnub.chat.internal.timer.TimerManager
 import com.pubnub.chat.internal.utils.cyrb53a
 import com.pubnub.chat.listeners.ConnectionStatus
@@ -106,6 +110,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -168,10 +173,25 @@ class ChatTest : BaseTest() {
 
         every { pubnub.configuration } returns pnConfiguration
         chatConfig = ChatConfiguration(
-            typingTimeout = 2000.milliseconds
+            typingTimeout = 2000.milliseconds,
+            metadataStorage = MetadataStorage.APP_CONTEXT,
         )
 
         return chatConfig
+    }
+
+    @Test
+    fun metadataRepositoryDefaultsToDataSync() {
+        objectUnderTest = ChatImpl(ChatConfiguration(), pubnub)
+
+        assertIs<DataSyncMetadataRepository>(objectUnderTest.metadataRepository)
+    }
+
+    @Test
+    fun metadataRepositoryIsAppContextWhenConfigured() {
+        objectUnderTest = ChatImpl(ChatConfiguration(metadataStorage = MetadataStorage.APP_CONTEXT), pubnub)
+
+        assertIs<AppContextMetadataRepository>(objectUnderTest.metadataRepository)
     }
 
     @Test
@@ -266,6 +286,62 @@ class ChatTest : BaseTest() {
 
         // then
         verify { pubnub.getUUIDMetadata(uuid = id, includeCustom = true) }
+    }
+
+    @Test
+    fun updateUserShouldFailWithUserNotExistAndNotWriteWhenUserDoesNotExist() {
+        // given
+        every { pubnub.getUUIDMetadata(any(), any()) } returns getUUIDMetadataEndpoint
+        every { getUUIDMetadataEndpoint.async(any()) } calls { (callback1: Consumer<Result<PNUUIDMetadataResult>>) ->
+            callback1.accept(Result.failure(pnException404))
+        }
+        var result: Result<User>? = null
+
+        // when
+        objectUnderTest.updateUser(id = id, name = name).async { result = it }
+
+        // then
+        assertEquals(USER_NOT_EXIST, result?.exceptionOrNull()?.message)
+        verify(exactly(0)) {
+            pubnub.setUUIDMetadata(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun updateUserShouldWriteWithoutEtagWhenUserExists() {
+        // given
+        val pnUuidMetadataResult = getPNUuidMetadataResult()
+        every { pubnub.getUUIDMetadata(any(), any()) } returns getUUIDMetadataEndpoint
+        every { getUUIDMetadataEndpoint.async(any()) } calls { (callback1: Consumer<Result<PNUUIDMetadataResult>>) ->
+            callback1.accept(Result.success(pnUuidMetadataResult))
+        }
+        every {
+            pubnub.setUUIDMetadata(any(), any(), any(), any(), any(), any(), any(), any(), any(), ifMatchesEtag = null)
+        } returns setUUIDMetadataEndpoint
+        every { setUUIDMetadataEndpoint.async(any()) } calls { (callback1: Consumer<Result<PNUUIDMetadataResult>>) ->
+            callback1.accept(Result.success(pnUuidMetadataResult))
+        }
+        var result: Result<User>? = null
+
+        // when
+        objectUnderTest.updateUser(id = id, name = name).async { result = it }
+
+        // then
+        assertEquals(id, result?.getOrNull()?.id)
+        verify {
+            pubnub.setUUIDMetadata(
+                uuid = id,
+                name = name,
+                externalId = null,
+                profileUrl = null,
+                email = null,
+                custom = null,
+                includeCustom = true,
+                type = null,
+                status = null,
+                ifMatchesEtag = null
+            )
+        }
     }
 
     @Test

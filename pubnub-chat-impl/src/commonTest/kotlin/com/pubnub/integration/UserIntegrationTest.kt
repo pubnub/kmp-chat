@@ -5,6 +5,7 @@ import com.pubnub.api.models.consumer.objects.PNSortKey
 import com.pubnub.chat.Chat
 import com.pubnub.chat.User
 import com.pubnub.chat.config.ChatConfiguration
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.internal.ChatImpl
 import com.pubnub.chat.internal.INTERNAL_MODERATION_PREFIX
 import com.pubnub.chat.internal.UserImpl
@@ -272,7 +273,8 @@ class UserIntegrationTest : BaseChatIntegrationTest() {
     fun whenUserDoesNotExist_init_should_create_it_with_lastActiveTimestamp() = runTest {
         // set up storeUserActivityTimestamps
         val chatConfig = ChatConfiguration(
-            storeUserActivityTimestamps = true
+            storeUserActivityTimestamps = true,
+            metadataStorage = MetadataStorage.APP_CONTEXT,
         )
         val chatNew: Chat = createChat { ChatImpl(chatConfig, pubnub) }.initialize().await()
         val someUser = chatNew.currentUser
@@ -288,7 +290,8 @@ class UserIntegrationTest : BaseChatIntegrationTest() {
     fun whenUserExists_init_should_update_lastActiveTimestamp() = runTest {
         // set up storeUserActivityTimestamps
         val chatConfig = ChatConfiguration(
-            storeUserActivityTimestamps = true
+            storeUserActivityTimestamps = true,
+            metadataStorage = MetadataStorage.APP_CONTEXT,
         )
 
         val chatNew: Chat = createChat { ChatImpl(chatConfig, pubnub) }.initialize().await()

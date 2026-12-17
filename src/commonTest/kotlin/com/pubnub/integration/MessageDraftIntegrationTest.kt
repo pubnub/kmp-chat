@@ -8,6 +8,7 @@ import com.pubnub.chat.MessageElement
 import com.pubnub.chat.ThreadChannel
 import com.pubnub.chat.config.ChatConfiguration
 import com.pubnub.chat.config.LogLevel
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.createMessageDraft
 import com.pubnub.chat.createThreadMessageDraft
 import com.pubnub.chat.getMessageElements
@@ -43,7 +44,9 @@ class MessageDraftIntegrationTest : BaseIntegrationTest() {
     private val usersToRemove = mutableSetOf<String>()
 
     val chat: ChatImpl by lazy(LazyThreadSafetyMode.NONE) {
-        ChatImpl(ChatConfiguration(logLevel = LogLevel.DEBUG), pubnub).also { usersToRemove.add(it.currentUser.id) }
+        ChatImpl(ChatConfiguration(logLevel = LogLevel.DEBUG, metadataStorage = MetadataStorage.APP_CONTEXT), pubnub).also {
+            usersToRemove.add(it.currentUser.id)
+        }
     }
 
     val channel01: Channel by lazy(LazyThreadSafetyMode.NONE) {

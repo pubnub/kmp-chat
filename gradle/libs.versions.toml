@@ -7,7 +7,7 @@ dokka = "1.9.20"
 logback = "1.2.11"
 kotlinx_serialization = "1.8.0"
 kotlinx_coroutines = "1.10.0"
-pubnub = "14.1.0"
+pubnub = "14.2.2"
 pubnub_swift = "11.0.1"
 # static analysis
 detekt = "1.23.8"

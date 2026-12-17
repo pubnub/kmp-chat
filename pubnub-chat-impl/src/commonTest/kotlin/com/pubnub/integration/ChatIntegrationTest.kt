@@ -14,6 +14,7 @@ import com.pubnub.chat.Event
 import com.pubnub.chat.Membership
 import com.pubnub.chat.User
 import com.pubnub.chat.config.ChatConfiguration
+import com.pubnub.chat.config.MetadataStorage
 import com.pubnub.chat.config.PushNotificationsConfig
 import com.pubnub.chat.internal.ChatImpl
 import com.pubnub.chat.internal.ChatInternal
@@ -91,7 +92,8 @@ class ChatIntegrationTest : BaseChatIntegrationTest() {
                 ChatImpl(
                     config = ChatConfiguration(
                         storeUserActivityInterval = 100.seconds,
-                        storeUserActivityTimestamps = true
+                        storeUserActivityTimestamps = true,
+                        metadataStorage = MetadataStorage.APP_CONTEXT,
                     ),
                     pubNub = pubnub,
                 )
@@ -131,7 +133,7 @@ class ChatIntegrationTest : BaseChatIntegrationTest() {
         ).await().token
 
         pubnubPamClient.setToken(token)
-        val chatPamClient = createPamChat { ChatImpl(ChatConfiguration(), pubnubPamClient) }
+        val chatPamClient = createPamChat { ChatImpl(ChatConfiguration(metadataStorage = MetadataStorage.APP_CONTEXT), pubnubPamClient) }
         val initializeChat = chatPamClient.initialize().await()
 
         assertEquals(token, initializeChat.pubNub.getToken())
@@ -486,7 +488,8 @@ class ChatIntegrationTest : BaseChatIntegrationTest() {
                 deviceGateway = PNPushType.FCM,
                 apnsTopic = null,
                 apnsEnvironment = PNPushEnvironment.PRODUCTION
-            )
+            ),
+            metadataStorage = MetadataStorage.APP_CONTEXT,
         )
         val chat = createChat { ChatImpl(chatConfig, pubnub) }
 

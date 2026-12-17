@@ -1,5 +1,6 @@
 @file:OptIn(ExperimentalJsExport::class, ExperimentalJsStatic::class)
 
+import com.pubnub.api.PubNubException
 import com.pubnub.api.PubNubImpl
 import com.pubnub.api.createJsonElement
 import com.pubnub.chat.internal.ChatImpl
@@ -474,9 +475,14 @@ class ChatJs internal constructor(val chat: ChatInternal, val config: ChatConfig
     companion object {
         @JsStatic
         fun init(config: ChatConstructor): Promise<ChatJs> {
+            val chatConfiguration = try {
+                config.toChatConfiguration()
+            } catch (e: PubNubException) {
+                return Promise.reject(e)
+            }
             val pubnub = PubNub(config)
             pubnub.asDynamic()._config._addPnsdkSuffix("chat-sdk", "CA-TS/$PUBNUB_CHAT_VERSION")
-            return ChatImpl(config.toChatConfiguration(), PubNubImpl(pubnub)).initialize().then {
+            return ChatImpl(chatConfiguration, PubNubImpl(pubnub)).initialize().then {
                 ChatJs(it as ChatInternal, config)
             }.asPromise()
         }

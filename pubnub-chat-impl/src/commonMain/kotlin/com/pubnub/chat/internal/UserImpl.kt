@@ -279,7 +279,7 @@ data class UserImpl(
             val updatableValues = User.UpdatableValues()
             updatableValues.updateAction(user)
             val chat = user.chat as ChatInternal
-            return chat.metadataRepository.updateUser(chat, user, updatableValues)
+            return chat.metadataRepository.updateUser(chat, user.id, updatableValues, ifMatchesEtag = user.eTag)
                 .catch {
                     if (it is PubNubException && it.statusCode == HTTP_ERROR_412) {
                         Result.success(null)

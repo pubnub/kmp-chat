@@ -34,7 +34,7 @@ interface MetadataRepository {
         page: PNPage?,
     ): PNFuture<GetUsersResponse>
 
-    fun setUser(
+    fun createUser(
         chat: ChatInternal,
         id: String,
         name: String?,
@@ -46,7 +46,18 @@ interface MetadataRepository {
         status: String?,
     ): PNFuture<User>
 
-    fun updateUser(chat: ChatInternal, user: User, values: User.UpdatableValues): PNFuture<User>
+    /**
+     * Updates the non-null [values] of an existing user and never creates one.
+     *
+     * Completes with `null` when the user does not exist. When [ifMatchesEtag] is set, the write fails with
+     * HTTP 412 if the stored user has a different eTag.
+     */
+    fun updateUser(
+        chat: ChatInternal,
+        id: String,
+        values: User.UpdatableValues,
+        ifMatchesEtag: String?,
+    ): PNFuture<User?>
 
     fun removeUser(userId: String): PNFuture<Unit>
 
@@ -54,9 +65,6 @@ interface MetadataRepository {
 
     fun setMutedUsers(mutedUsersStorageId: String, ownerUserId: String, mutedUsers: Set<String>): PNFuture<Unit>
 
-    /**
-     * Streams changes of the mute list stored under [mutedUsersStorageId]. The returned [AutoCloseable] stops the stream.
-     */
     fun streamMutedUsers(mutedUsersStorageId: String, callback: (Set<String>) -> Unit): AutoCloseable
 
     fun getChannel(chat: ChatInternal, channelId: String): PNFuture<Channel?>
@@ -83,9 +91,6 @@ interface MetadataRepository {
 
     fun removeChannel(channelId: String): PNFuture<Unit>
 
-    /**
-     * Memberships of [user]. Memberships that only store restrictions are never returned.
-     */
     fun getMemberships(
         chat: ChatInternal,
         user: User,
@@ -122,9 +127,6 @@ interface MetadataRepository {
         filter: String,
     ): PNFuture<List<Membership>>
 
-    /**
-     * Restrictions of [userId] on [channelId], or on all channels when [channelId] is null.
-     */
     fun getUserRestrictions(
         userId: String,
         channelId: String?,
@@ -141,7 +143,6 @@ interface MetadataRepository {
         sort: Collection<PNSortKey<PNMemberKey>>,
     ): PNFuture<GetRestrictionsResponse>
 
-    // All restriction methods take the plain (unprefixed) channel ID; how restrictions are stored is up to the implementation.
     fun setRestriction(channelId: String, userId: String, custom: CustomObject): PNFuture<Unit>
 
     fun removeRestriction(channelId: String, userId: String): PNFuture<Unit>

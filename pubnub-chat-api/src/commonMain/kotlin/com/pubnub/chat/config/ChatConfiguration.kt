@@ -93,6 +93,11 @@ interface ChatConfiguration {
      * when the limit is exceeded. The list will not sync until its size is reduced.
      */
     val syncMutedUsers: Boolean
+
+    /**
+     * Specifies where the Chat SDK stores user, channel and membership metadata. Defaults to [MetadataStorage.DATA_SYNC].
+     */
+    val metadataStorage: MetadataStorage
 }
 
 fun ChatConfiguration(
@@ -112,6 +117,7 @@ fun ChatConfiguration(
     customPayloads: CustomPayloads? = null,
     emitReadReceiptEvents: Map<ChannelType, Boolean> = EmitReadReceiptEvents(),
     syncMutedUsers: Boolean = false,
+    metadataStorage: MetadataStorage = MetadataStorage.DATA_SYNC,
 ): ChatConfiguration = object : ChatConfiguration {
     override val logLevel: LogLevel = logLevel
     override val typingTimeout: Duration = typingTimeout
@@ -123,6 +129,7 @@ fun ChatConfiguration(
     override val customPayloads: CustomPayloads? = customPayloads
     override val emitReadReceiptEvents: Map<ChannelType, Boolean> = emitReadReceiptEvents
     override val syncMutedUsers: Boolean = syncMutedUsers
+    override val metadataStorage: MetadataStorage = metadataStorage
 }
 
 typealias RateLimitPerChannel = Map<ChannelType, Duration>
