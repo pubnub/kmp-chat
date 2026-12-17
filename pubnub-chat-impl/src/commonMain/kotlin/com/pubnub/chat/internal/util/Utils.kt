@@ -51,6 +51,7 @@ internal fun escapeAppContextFilterValue(value: String): String =
 /**
  * Like [catch], but recovers from a failure with another future, e.g. a retry request.
  */
+@Suppress("TooGenericExceptionCaught")
 internal fun <T> PNFuture<T>.catchAsync(action: (Exception) -> PNFuture<T>): PNFuture<T> = PNFuture { callback ->
     async { result: Result<T> ->
         result.onSuccess {
