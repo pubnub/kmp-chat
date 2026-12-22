@@ -1,18 +1,53 @@
 package com.pubnub.integration
 
+import com.pubnub.api.PubNubException
 import com.pubnub.chat.Membership
 import com.pubnub.chat.internal.MembershipImpl
+import com.pubnub.chat.internal.channel.ChannelImpl
+import com.pubnub.chat.internal.error.PubNubErrorMessage.NO_SUCH_MEMBERSHIP_EXISTS
 import com.pubnub.chat.internal.message.MessageImpl
 import com.pubnub.chat.types.EventContent
 import com.pubnub.kmp.createCustomObject
 import com.pubnub.test.await
+import com.pubnub.test.randomString
 import com.pubnub.test.test
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class MembershipIntegrationTest : BaseChatIntegrationTest() {
+    @Test
+    fun update_shouldWorkForChannelIdContainingSingleQuote() = runTest {
+        val channel = chat.createChannel("bob's-room-${randomString()}").await()
+        val membership = channel.join().await()
+
+        val updated = membership.update(status = "active").await()
+
+        assertEquals(channel.id, updated.channel.id)
+        assertEquals("active", updated.status)
+
+        membership.delete().await()
+        chat.deleteChannel(channel.id).await()
+    }
+
+    @Test
+    fun update_shouldNotMatchAnotherMembershipForCraftedChannelId() = runTest {
+        val otherChannel = chat.createChannel(randomString()).await()
+        val otherMembership = otherChannel.join().await()
+        // unescaped, this id turns the "does the membership exist" filter into one that matches otherChannel
+        val craftedChannel = ChannelImpl(chat, id = "x'||channel.id=='${otherChannel.id}")
+        val notExisting = MembershipImpl(chat, craftedChannel, chat.currentUser, null, null, null, null, null)
+
+        val exception = assertFailsWith<PubNubException> { notExisting.update(status = "active").await() }
+
+        assertEquals(NO_SUCH_MEMBERSHIP_EXISTS, exception.message)
+
+        otherMembership.delete().await()
+        chat.deleteChannel(otherChannel.id).await()
+    }
+
     @Test
     fun streamUpdatesOn() = runTest {
         chat.createChannel(

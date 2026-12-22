@@ -1389,6 +1389,22 @@ class ChannelIntegrationTest : BaseChatIntegrationTest() {
     }
 
     @Test
+    fun inviteAndGetMember_shouldWorkForUserIdContainingSingleQuote() = runTest {
+        val testChannelId = randomString()
+        val testChannel = chat.createChannel(testChannelId).await()
+        val user = chat.createUser(UserImpl(chat, "o'brien-${randomString()}", name = "Test User")).await()
+
+        assertFalse(testChannel.hasMember(user.id).await())
+        testChannel.invite(user).await()
+
+        assertTrue(testChannel.hasMember(user.id).await())
+        assertEquals(user.id, testChannel.getMember(user.id).await()?.user?.id)
+
+        chat.deleteChannel(testChannelId).await()
+        chat.deleteUser(user.id).await()
+    }
+
+    @Test
     fun invite_shouldSetMembershipStatusToPending() = runTest {
         val testChannelId = randomString()
         val testChannel = chat.createChannel(testChannelId).await()

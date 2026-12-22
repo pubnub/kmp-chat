@@ -26,6 +26,7 @@ import com.pubnub.chat.internal.error.PubNubErrorMessage.FAILED_TO_CREATE_UPDATE
 import com.pubnub.chat.internal.error.PubNubErrorMessage.MODERATION_CAN_BE_SET_ONLY_BY_CLIENT_HAVING_SECRET_KEY
 import com.pubnub.chat.internal.error.PubNubErrorMessage.USER_NOT_EXIST
 import com.pubnub.chat.internal.restrictions.RestrictionImpl
+import com.pubnub.chat.internal.util.appContextEqualsFilter
 import com.pubnub.chat.internal.util.logErrorAndReturnException
 import com.pubnub.chat.internal.util.pnError
 import com.pubnub.chat.listenForEvents
@@ -146,13 +147,13 @@ data class UserImpl(
     }
 
     override fun isMemberOf(channelId: String): PNFuture<Boolean> {
-        return getMemberships(filter = "channel.id == '$channelId'", limit = 1).then { membershipsResponse ->
+        return getMemberships(filter = appContextEqualsFilter("channel.id", channelId), limit = 1).then { membershipsResponse ->
             membershipsResponse.memberships.isNotEmpty()
         }
     }
 
     override fun getMembership(channelId: String): PNFuture<Membership?> {
-        return getMemberships(filter = "channel.id == '$channelId'", limit = 1).then { membershipsResponse ->
+        return getMemberships(filter = appContextEqualsFilter("channel.id", channelId), limit = 1).then { membershipsResponse ->
             membershipsResponse.memberships.firstOrNull()
         }
     }
@@ -306,7 +307,7 @@ data class UserImpl(
     ): PNFuture<PNChannelMembershipArrayResult> {
         val filter: String =
             if (channel != null) {
-                "channel.id == '${INTERNAL_MODERATION_PREFIX}${channel.id}'"
+                appContextEqualsFilter("channel.id", "$INTERNAL_MODERATION_PREFIX${channel.id}")
             } else {
                 "channel.id LIKE '${INTERNAL_MODERATION_PREFIX}*'"
             }
@@ -457,5 +458,5 @@ private fun User.setUserUpdatedValues(updatableValues: User.UpdatableValues): Se
     ifMatchesEtag = eTag
 )
 
-internal val User.uuidFilterString get() = "uuid.id == '${this.id}'"
+internal val User.uuidFilterString get() = appContextEqualsFilter("uuid.id", this.id)
 internal val User.isInternalModerator get() = this.id == INTERNAL_MODERATOR_DATA_ID && this.type == INTERNAL_MODERATOR_DATA_TYPE

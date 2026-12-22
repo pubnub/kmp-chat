@@ -100,11 +100,29 @@ class ChannelGroupTest : BaseTest() {
     }
 
     @Test
+    fun listChannels_shouldEscapeChannelIdsInFilter() = runTest {
+        // given
+        every { pubNub.listChannelsForChannelGroup(channelGroupId) } returns allChannelsChannelGroupEndpoint
+        every { allChannelsChannelGroupEndpoint.async(any()) } calls { (callback: Consumer<Result<PNChannelGroupsAllChannelsResult>>) ->
+            callback.accept(Result.success(PNChannelGroupsAllChannelsResult(channels = listOf("bob's-room", "channel2"))))
+        }
+        every { chat.getChannels(any(), any(), any(), any()) } returns
+            GetChannelsResponse(channels = emptyList(), next = null, prev = null, total = 0).asFuture()
+
+        // when
+        objectUnderTest.listChannels().await()
+
+        // then
+        verify { chat.getChannels("id == 'bob\\'s-room' || id == 'channel2'", any(), any(), any()) }
+    }
+
+    @Test
     fun listChannels_shouldCombineFiltersWhenExistingFilterProvided() = runTest {
         // given
         val channelIds = listOf("channel1", "channel2")
-        val existingFilter = "name LIKE 'test*'"
-        val expectedFilter = "name LIKE 'test*' && (id == 'channel1' || id == 'channel2')"
+        // Without parentheses around it, `a || b && (ids)` would also return channels from outside the group.
+        val existingFilter = "name LIKE 'test*' || name LIKE 'demo*'"
+        val expectedFilter = "($existingFilter) && (id == 'channel1' || id == 'channel2')"
 
         every { pubNub.listChannelsForChannelGroup(channelGroupId) } returns allChannelsChannelGroupEndpoint
         every { allChannelsChannelGroupEndpoint.async(any()) } calls { (callback: Consumer<Result<PNChannelGroupsAllChannelsResult>>) ->
