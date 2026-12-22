@@ -358,7 +358,7 @@ describe("MessageDraft2", function () {
   test.each([
     ["createMessageDraft", (ch: Channel) => ch.createMessageDraft({ userSuggestionSource: "channel" })],
     ["createMessageDraftV2 (deprecated)", (ch: Channel) => ch.createMessageDraftV2({ userSuggestionSource: "channel" })],
-  ])("should invoke change listener on update() without throwing via %s (issue #169)", async (_name, thmakeDraft) => {
+  ])("should invoke change listener on update() without throwing via %s (issue #169)", async (_name, makeDraft) => {
     const draft = makeDraft(channel)
 
     let resolve, reject
