@@ -13,11 +13,11 @@ import com.pubnub.chat.internal.ChatInternal
 import com.pubnub.chat.internal.defaultGetMessageResponseBody
 import com.pubnub.chat.internal.error.PubNubErrorMessage.ERROR_HANDLING_ONMESSAGE_EVENT
 import com.pubnub.chat.internal.message.MessageImpl
+import com.pubnub.chat.internal.util.subscribeToPresence
 import com.pubnub.chat.types.GetChannelsResponse
 import com.pubnub.kmp.PNFuture
 import com.pubnub.kmp.asFuture
 import com.pubnub.kmp.createEventListener
-import com.pubnub.kmp.remember
 import com.pubnub.kmp.then
 import com.pubnub.kmp.thenAsync
 
@@ -96,11 +96,10 @@ data class ChannelGroupImpl internal constructor(
 
     override fun onPresenceChanged(callback: (presenceByChannels: Map<String, Collection<String>>) -> Unit): AutoCloseable {
         val ids = mutableMapOf<String, MutableSet<String>>()
-        // todo what to do in this case
-        val future = whoIsPresent().then { whoIsPresentResponse ->
+        return whoIsPresent().subscribeToPresence({ whoIsPresentResponse ->
             ids.putAll(whoIsPresentResponse.mapValues { it.value.toMutableSet() })
             callback(whoIsPresentResponse)
-        }.then {
+        }) {
             chat.pubNub.channelGroup(id).subscription(SubscriptionOptions.receivePresenceEvents())
                 .also { subscription ->
                     subscription.addListener(
@@ -142,10 +141,6 @@ data class ChannelGroupImpl internal constructor(
                     )
                     subscription.subscribe()
                 }
-        }.remember()
-
-        return AutoCloseable {
-            future.then { it.close() }
         }
     }
 
