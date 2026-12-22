@@ -15,6 +15,7 @@ import com.pubnub.chat.internal.channel.ChannelImpl
 import com.pubnub.chat.internal.error.PubNubErrorMessage.CAN_NOT_STREAM_MEMBERSHIP_UPDATES_ON_EMPTY_LIST
 import com.pubnub.chat.internal.error.PubNubErrorMessage.NO_SUCH_MEMBERSHIP_EXISTS
 import com.pubnub.chat.internal.error.PubNubErrorMessage.RECEIPT_EVENT_WAS_NOT_SENT_TO_CHANNEL
+import com.pubnub.chat.internal.util.appContextEqualsFilter
 import com.pubnub.chat.internal.util.pnError
 import com.pubnub.chat.internal.utils.AccessManager
 import com.pubnub.chat.types.EventContent
@@ -228,7 +229,7 @@ data class MembershipImpl(
             it.data.isNotEmpty()
         }
 
-    private fun filterThisChannel() = "channel.id == '${this.channel.id}'"
+    private fun filterThisChannel() = appContextEqualsFilter("channel.id", this.channel.id)
 
     companion object {
         private val log = Logger.withTag("MembershipImpl")

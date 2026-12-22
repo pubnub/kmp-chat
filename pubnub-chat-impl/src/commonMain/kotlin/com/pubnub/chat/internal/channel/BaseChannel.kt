@@ -62,6 +62,7 @@ import com.pubnub.chat.internal.message.BaseMessage
 import com.pubnub.chat.internal.message.MessageImpl
 import com.pubnub.chat.internal.restrictions.RestrictionImpl
 import com.pubnub.chat.internal.serialization.PNDataEncoder
+import com.pubnub.chat.internal.util.appContextEqualsFilter
 import com.pubnub.chat.internal.util.channelsUrlDecoded
 import com.pubnub.chat.internal.util.escapeAppContextFilterValue
 import com.pubnub.chat.internal.util.logErrorAndReturnException
@@ -129,7 +130,7 @@ abstract class BaseChannel<C : Channel, M : Message>(
             chat.timerManager
         )
     }
-    private val channelFilterString get() = "channel.id == '${this.id}'"
+    private val channelFilterString get() = appContextEqualsFilter("channel.id", this.id)
     private val typingTimeout get() = maxOf(chat.config.typingTimeout, MINIMAL_TYPING_INDICATOR_TIMEOUT)
     private val typingTimoutMargin = 500.milliseconds // sendTypingSignal 500 millis before typingTimeout expires to ensure continuity
 
@@ -570,13 +571,13 @@ abstract class BaseChannel<C : Channel, M : Message>(
     }
 
     override fun hasMember(userId: String): PNFuture<Boolean> {
-        return getMembers(filter = "uuid.id == '$userId'", limit = 1).then { membersResponse ->
+        return getMembers(filter = appContextEqualsFilter("uuid.id", userId), limit = 1).then { membersResponse ->
             membersResponse.members.isNotEmpty()
         }
     }
 
     override fun getMember(userId: String): PNFuture<Membership?> {
-        return getMembers(filter = "uuid.id == '$userId'", limit = 1).then { membersResponse ->
+        return getMembers(filter = appContextEqualsFilter("uuid.id", userId), limit = 1).then { membersResponse ->
             membersResponse.members.firstOrNull()
         }
     }
@@ -971,7 +972,7 @@ abstract class BaseChannel<C : Channel, M : Message>(
             channel = "$INTERNAL_MODERATION_PREFIX$id",
             limit = limit,
             page = page,
-            filter = user?.let { "uuid.id == '${user.id}'" },
+            filter = user?.uuidFilterString,
             sort = sort,
             include = MemberInclude(
                 includeCustom = true,

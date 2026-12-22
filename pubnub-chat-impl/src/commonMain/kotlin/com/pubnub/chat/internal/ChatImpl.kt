@@ -81,6 +81,7 @@ import com.pubnub.chat.internal.serialization.PNDataEncoder
 import com.pubnub.chat.internal.timer.PlatformTimer
 import com.pubnub.chat.internal.timer.TimerManager
 import com.pubnub.chat.internal.timer.createTimerManager
+import com.pubnub.chat.internal.util.appContextEqualsFilter
 import com.pubnub.chat.internal.util.channelsUrlDecoded
 import com.pubnub.chat.internal.util.escapeAppContextFilterValue
 import com.pubnub.chat.internal.util.logErrorAndReturnException
@@ -574,7 +575,7 @@ class ChatImpl(
         }.thenAsync { channel: Channel ->
             val hostMembershipFuture = pubNub.setMemberships(
                 listOf(PNChannelMembership.Partial(channel.id, membershipCustom)),
-                filter = "channel.id == '${channel.id}'",
+                filter = appContextEqualsFilter("channel.id", channel.id),
                 include = MembershipInclude(
                     includeCustom = true,
                     includeStatus = false,
@@ -626,7 +627,7 @@ class ChatImpl(
         }.thenAsync { channel: Channel ->
             val hostMembershipFuture = pubNub.setMemberships(
                 listOf(PNChannelMembership.Partial(channel.id, membershipCustom)),
-                filter = "channel.id == '${channel.id}'",
+                filter = appContextEqualsFilter("channel.id", channel.id),
                 include = MembershipInclude(
                     includeCustom = true,
                     includeStatus = false,
@@ -937,7 +938,7 @@ class ChatImpl(
                                 custom = createCustomObject(customMap)
                             )
                         }.toList()
-                        val filterExpression = relevantChannelIds.joinToString(" || ") { "channel.id == '$it'" }
+                        val filterExpression = relevantChannelIds.joinToString(" || ") { appContextEqualsFilter("channel.id", it) }
 
                         pubNub.setMemberships(
                             channels = channelMembershipInputs,
