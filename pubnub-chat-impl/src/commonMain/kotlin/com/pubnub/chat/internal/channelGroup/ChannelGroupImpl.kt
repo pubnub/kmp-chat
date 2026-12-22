@@ -60,10 +60,10 @@ data class ChannelGroupImpl internal constructor(
         val channelsFilter = channelIdentifiers.joinToString(" || ") {
             appContextEqualsFilter("id", it)
         }
-        return currentFilter?.let {
-            "($it) && ($channelsFilter)"
-        } ?: run {
+        return if (currentFilter.isNullOrBlank()) {
             channelsFilter
+        } else {
+            "($currentFilter) && ($channelsFilter)"
         }
     }
 

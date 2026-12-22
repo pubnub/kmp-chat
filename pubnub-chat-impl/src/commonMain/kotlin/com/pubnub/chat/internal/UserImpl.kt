@@ -115,7 +115,11 @@ data class UserImpl(
         sort: Collection<PNSortKey<PNMembershipKey>>,
     ): PNFuture<MembershipsResponse> {
         val internalModerationFilter = "!(channel.id LIKE '${INTERNAL_MODERATION_PREFIX}*')"
-        val effectiveFilter: String = filter?.let { "$internalModerationFilter && ($filter)" } ?: internalModerationFilter
+        val effectiveFilter: String = if (filter.isNullOrBlank()) {
+            internalModerationFilter
+        } else {
+            "$internalModerationFilter && ($filter)"
+        }
 
         return chat.pubNub.getMemberships(
             userId = id,

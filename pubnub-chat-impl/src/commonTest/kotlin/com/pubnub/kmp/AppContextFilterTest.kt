@@ -101,6 +101,23 @@ class AppContextFilterTest : BaseTest() {
     }
 
     @Test
+    fun channelHasMember_escapesBackslashBeforeSingleQuote() {
+        // Unless the backslash is escaped too, it would neutralize the one added before the quote and end the literal.
+        channel.hasMember("x\\' || uuid.id != '").async {}
+
+        assertEquals("uuid.id == 'x\\\\\\' || uuid.id != \\''", getMembersFilter.get())
+    }
+
+    @Test
+    fun userGetMemberships_ignoresBlankFilter() {
+        listOf("", "  ").forEach { blankFilter ->
+            user.getMemberships(filter = blankFilter).async {}
+
+            assertEquals(notModerationFilter, getMembershipsFilter.get())
+        }
+    }
+
+    @Test
     fun userIsMemberOf_escapesChannelId() {
         user.isMemberOf(channelId).async {}
 

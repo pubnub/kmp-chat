@@ -117,6 +117,23 @@ class ChannelGroupTest : BaseTest() {
     }
 
     @Test
+    fun listChannels_shouldIgnoreBlankFilter() = runTest {
+        // given
+        every { pubNub.listChannelsForChannelGroup(channelGroupId) } returns allChannelsChannelGroupEndpoint
+        every { allChannelsChannelGroupEndpoint.async(any()) } calls { (callback: Consumer<Result<PNChannelGroupsAllChannelsResult>>) ->
+            callback.accept(Result.success(PNChannelGroupsAllChannelsResult(channels = listOf("channel1"))))
+        }
+        every { chat.getChannels(any(), any(), any(), any()) } returns
+            GetChannelsResponse(channels = emptyList(), next = null, prev = null, total = 0).asFuture()
+
+        // when
+        objectUnderTest.listChannels(filter = " ").await()
+
+        // then
+        verify { chat.getChannels("id == 'channel1'", any(), any(), any()) }
+    }
+
+    @Test
     fun listChannels_shouldCombineFiltersWhenExistingFilterProvided() = runTest {
         // given
         val channelIds = listOf("channel1", "channel2")
