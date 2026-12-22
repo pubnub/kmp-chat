@@ -140,7 +140,7 @@ abstract class BaseChannel<C : Channel, M : Message>(
         status: String?,
         type: ChannelType?,
     ): PNFuture<Channel> {
-        return chat.updateChannel(id, name, custom, status, description, type)
+        return chat.updateChannel(id, name, custom, description, status, type)
     }
 
     override fun delete(): PNFuture<Unit> {

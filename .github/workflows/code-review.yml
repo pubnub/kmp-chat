@@ -62,7 +62,7 @@ jobs:
       group: organization/Default
     timeout-minutes: 10
     permissions:
-      contents: read
+      contents: write # needed to resolve review threads; pull-requests: write is not enough
       pull-requests: write
     steps:
       - name: Checkout review action
